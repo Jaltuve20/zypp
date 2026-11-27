@@ -32,6 +32,7 @@ import {
   sizes,
   spacing,
 } from '../theme';
+import { validatePassword, validatePhone } from '../utils/validation';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Login'>;
 
@@ -69,29 +70,13 @@ export function LoginScreen({ navigation }: Props) {
   };
 
   const validateForm = (): boolean => {
-    let isValid = true;
+    const nextPhoneError = validatePhone(phone);
+    const nextPasswordError = validatePassword(password);
 
-    if (!phone.trim()) {
-      setPhoneError('Ingresa tu número de celular.');
-      isValid = false;
-    } else if (!/^9\d{8}$/.test(phone)) {
-      setPhoneError('El celular debe tener 9 dígitos y empezar con 9.');
-      isValid = false;
-    } else {
-      setPhoneError(undefined);
-    }
+    setPhoneError(nextPhoneError);
+    setPasswordError(nextPasswordError);
 
-    if (!password) {
-      setPasswordError('Ingresa tu contraseña.');
-      isValid = false;
-    } else if (password.length < 6) {
-      setPasswordError('La contraseña debe tener al menos 6 caracteres.');
-      isValid = false;
-    } else {
-      setPasswordError(undefined);
-    }
-
-    return isValid;
+    return !nextPhoneError && !nextPasswordError;
   };
 
   const handleLogin = () => {

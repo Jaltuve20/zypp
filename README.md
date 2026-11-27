@@ -14,8 +14,9 @@ zypp/
 ├── src/
 │   ├── theme/                  # Colores, tipografía, tamaños y espaciados
 │   ├── components/             # Logo, fondo decorativo SVG, inputs, botones y modal
-│   ├── navigation/             # Navegación con React Navigation (Login, Inicio, Registro)
-│   └── screens/                # Pantallas de la app
+│   ├── navigation/             # Navegación con React Navigation (Login, Inicio, Registro y Verificación)
+│   ├── screens/                # Pantallas de la app
+│   └── utils/                  # Validaciones compartidas de formularios
 └── assets/                     # Íconos e imágenes de Expo
 ```
 

@@ -3,7 +3,13 @@ import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import { colors, fontFamilies, fontSizes, lineHeights, radii, spacing } from '../theme';
 
-export function ZyppLogo() {
+interface ZyppLogoProps {
+  variant?: 'onDark' | 'onLight';
+}
+
+export function ZyppLogo({ variant = 'onDark' }: ZyppLogoProps) {
+  const textColor = variant === 'onLight' ? colors.navy : colors.textOnDark;
+
   return (
     <View style={styles.container}>
       <View style={styles.badge}>
@@ -17,7 +23,7 @@ export function ZyppLogo() {
           />
         </Svg>
       </View>
-      <Text style={styles.brandText}>ZYPP</Text>
+      <Text style={[styles.brandText, { color: textColor }]}>ZYPP</Text>
     </View>
   );
 }
@@ -37,7 +43,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   brandText: {
-    color: colors.textOnDark,
     fontFamily: fontFamilies.extraBold,
     fontSize: fontSizes.brand,
     lineHeight: lineHeights.brand,

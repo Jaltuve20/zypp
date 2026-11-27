@@ -13,6 +13,7 @@ export const fontSizes = {
   base: 15,
   lg: 16,
   title: 22,
+  registerTitle: 26,
   brand: 28,
   hero: 34,
 } as const;
@@ -24,6 +25,7 @@ export const lineHeights = {
   base: 22,
   lg: 24,
   title: 28,
+  registerTitle: 32,
   brand: 34,
   hero: 40,
 } as const;

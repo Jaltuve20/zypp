@@ -18,10 +18,14 @@ export const colors = {
   border: '#E1E4E9',
   borderFocus: '#0B1220',
   divider: '#E5E7EB',
+  capsuleBg: '#E9EBEF',
 
-  // Estados y errores
+  // Estados, avisos y errores
   error: '#DC2626',
   errorBackground: '#FEF2F2',
+  warningBackground: '#FFF6D9',
+  success: '#16A34A',
+  successBackground: '#DCFCE7',
 
   // Transparencias decorativas
   pillBackground: 'rgba(255, 255, 255, 0.12)',
