@@ -7,6 +7,8 @@ export const colors = {
   // Fondos y superficies
   white: '#FFFFFF',
   background: '#F4F5F7',
+  mapBackground: '#E6ECF1',
+  mapPark: '#CDE7D3',
 
   // Textos
   textPrimary: '#0B1220',
@@ -23,9 +25,11 @@ export const colors = {
   // Estados, avisos y errores
   error: '#DC2626',
   errorBackground: '#FEF2F2',
+  urgentBackground: '#FDE2E0',
+  urgentText: '#B42318',
   warningBackground: '#FFF6D9',
-  success: '#16A34A',
-  successBackground: '#DCFCE7',
+  success: '#12A150',
+  successBackground: '#E6F6EC',
 
   // Transparencias decorativas
   pillBackground: 'rgba(255, 255, 255, 0.12)',
