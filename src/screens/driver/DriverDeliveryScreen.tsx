@@ -4,9 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, PrimaryButton, StaticRouteMap } from '../../components';
+import { Card, PrimaryButton, ZyppMap } from '../../components';
 import { useZypp } from '../../context/ZyppContext';
-import { ORDER_STATUS_STEPS } from '../../data/mockData';
+import {
+  DEFAULT_ROUTE,
+  DRIVER_DEFAULT_COORDINATE,
+  ORDER_STATUS_STEPS,
+} from '../../data/mockData';
 import { RootStackParamList } from '../../navigation/types';
 import {
   colors,
@@ -43,8 +47,15 @@ export function DriverDeliveryScreen({ navigation }: Props) {
     <View style={styles.outerViewport}>
       <StatusBar style="dark" />
       <View style={styles.appFrame}>
-        <StaticRouteMap
-          height={190}
+        <ZyppMap
+          height={195}
+          pickupCoordinate={
+            delivery?.order.pickupCoordinate ?? DEFAULT_ROUTE.pickupCoordinate
+          }
+          dropoffCoordinate={
+            delivery?.order.dropoffCoordinate ?? DEFAULT_ROUTE.dropoffCoordinate
+          }
+          driverCoordinate={DRIVER_DEFAULT_COORDINATE}
           onBackPress={() => navigation.navigate('DriverTabs')}
           topOffset={Math.max(insets.top + 8, 14)}
         />

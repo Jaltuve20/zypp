@@ -11,7 +11,7 @@ import {
   PrimaryButton,
   SegmentedSelector,
   SelectorOption,
-  StaticRouteMap,
+  ZyppMap,
 } from '../../components';
 import { useZypp } from '../../context/ZyppContext';
 import { DEFAULT_ROUTE, ServiceType } from '../../data/mockData';
@@ -27,6 +27,7 @@ import {
 } from '../../theme';
 import {
   calculateMinimumPrice,
+  calculateRealRatePerKm,
   calculateRecommendedPrice,
   formatSoles,
   roundCurrency,
@@ -50,6 +51,8 @@ export function ClientHomeScreen({ navigation }: Props) {
     user,
     draftService,
     setDraftService,
+    draftRouteDistanceKm,
+    setDraftRouteDistanceKm,
     draftOfferPrice,
     setDraftOfferPrice,
     startClientSearch,
@@ -58,8 +61,12 @@ export function ClientHomeScreen({ navigation }: Props) {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [minNotice, setMinNotice] = useState<string | null>(null);
 
-  const recommendedPrice = calculateRecommendedPrice(DEFAULT_ROUTE.distanceKm);
-  const minimumPrice = calculateMinimumPrice(DEFAULT_ROUTE.distanceKm);
+  const recommendedPrice = calculateRecommendedPrice(draftRouteDistanceKm);
+  const minimumPrice = calculateMinimumPrice(draftRouteDistanceKm);
+  const realRatePerKm = calculateRealRatePerKm(
+    draftOfferPrice,
+    draftRouteDistanceKm
+  );
 
   const handleDecreaseOffer = () => {
     const candidate = roundCurrency(draftOfferPrice - 0.5);
@@ -87,10 +94,19 @@ export function ClientHomeScreen({ navigation }: Props) {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={styles.scrollContent}
         >
-          <StaticRouteMap
-            height={235}
+          <ZyppMap
+            height={245}
+            pickupCoordinate={DEFAULT_ROUTE.pickupCoordinate}
+            dropoffCoordinate={DEFAULT_ROUTE.dropoffCoordinate}
             badgeText="Radio de búsqueda: 7 km"
             topOffset={Math.max(insets.top + 8, 16)}
+            onRouteCalculated={({ distanceKm }) => {
+              setDraftRouteDistanceKm(distanceKm);
+              const minForRoute = calculateMinimumPrice(distanceKm);
+              if (draftOfferPrice < minForRoute) {
+                setDraftOfferPrice(minForRoute);
+              }
+            }}
           />
 
           <View style={styles.sheet}>
@@ -125,7 +141,7 @@ export function ClientHomeScreen({ navigation }: Props) {
               <View style={styles.distanceRow}>
                 <Ionicons name="navigate-outline" size={15} color={colors.textSecondary} />
                 <Text style={styles.distanceText}>
-                  Distancia estimada: {DEFAULT_ROUTE.distanceKm.toFixed(1)} km
+                  Distancia de recojo a entrega: {draftRouteDistanceKm.toFixed(1)} km
                 </Text>
               </View>
             </Card>
@@ -171,8 +187,10 @@ export function ClientHomeScreen({ navigation }: Props) {
 
               <View style={styles.paymentRow}>
                 <Ionicons name="cash-outline" size={18} color={colors.success} />
-                <Text style={styles.paymentLabel}>Forma de pago:</Text>
-                <Text style={styles.paymentValue}>Efectivo</Text>
+                <Text style={styles.paymentLabel}>Efectivo ·</Text>
+                <Text style={styles.paymentValue}>
+                  {formatSoles(realRatePerKm)} por km real
+                </Text>
               </View>
             </Card>
 

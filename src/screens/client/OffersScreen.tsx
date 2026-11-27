@@ -8,7 +8,7 @@ import {
   AvatarBadge,
   Card,
   PriceAdjustModal,
-  StaticRouteMap,
+  ZyppMap,
 } from '../../components';
 import { useZypp } from '../../context/ZyppContext';
 import { DEFAULT_ROUTE, DriverProfileData } from '../../data/mockData';
@@ -60,9 +60,19 @@ export function OffersScreen({ navigation }: Props) {
     <View style={styles.outerViewport}>
       <StatusBar style="dark" />
       <View style={styles.appFrame}>
-        <StaticRouteMap
-          height={175}
-          showNearbyDrivers
+        <ZyppMap
+          height={185}
+          pickupCoordinate={
+            activeClientOrder?.pickupCoordinate ?? DEFAULT_ROUTE.pickupCoordinate
+          }
+          dropoffCoordinate={
+            activeClientOrder?.dropoffCoordinate ?? DEFAULT_ROUTE.dropoffCoordinate
+          }
+          nearbyDrivers={nearbyOfferDrivers.map((d) => ({
+            id: d.id,
+            name: d.name,
+            coordinate: d.coordinate,
+          }))}
           onBackPress={() => navigation.goBack()}
           topOffset={Math.max(insets.top + 8, 14)}
         />

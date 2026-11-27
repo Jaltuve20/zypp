@@ -8,11 +8,14 @@ import {
   AvatarBadge,
   Card,
   PriceAdjustModal,
-  StaticRouteMap,
   TagChip,
+  ZyppMap,
 } from '../../components';
 import { useZypp } from '../../context/ZyppContext';
-import { INITIAL_DRIVER_ORDERS } from '../../data/mockData';
+import {
+  DRIVER_DEFAULT_COORDINATE,
+  INITIAL_DRIVER_ORDERS,
+} from '../../data/mockData';
 import { RootStackParamList } from '../../navigation/types';
 import {
   colors,
@@ -23,7 +26,13 @@ import {
   sizes,
   spacing,
 } from '../../theme';
-import { calculateRealRatePerKm, formatSoles } from '../../utils/pricing';
+import {
+  calculateMinimumPrice,
+  calculateRealRatePerKm,
+  calculateRecommendedPrice,
+  formatSoles,
+  roundCurrency,
+} from '../../utils/pricing';
 
 type Props = NativeStackScreenProps<
   RootStackParamList,
@@ -39,19 +48,30 @@ export function DriverOrderDetailScreen({ navigation, route }: Props) {
     INITIAL_DRIVER_ORDERS[0];
 
   const [proposedPrice, setProposedPrice] = useState(order.price);
+  const [deliveryDistanceKm, setDeliveryDistanceKm] = useState(
+    order.deliveryDistanceKm
+  );
   const [counterOpen, setCounterOpen] = useState(false);
 
-  const totalKm = order.pickupDistanceKm + order.deliveryDistanceKm;
+  const totalKm = roundCurrency(order.pickupDistanceKm + deliveryDistanceKm);
   const realRate = calculateRealRatePerKm(proposedPrice, totalKm);
+  const recommendedPrice = calculateRecommendedPrice(deliveryDistanceKm);
+  const minimumPrice = calculateMinimumPrice(deliveryDistanceKm);
 
   return (
     <View style={styles.outerViewport}>
       <StatusBar style="dark" />
       <View style={styles.appFrame}>
-        <StaticRouteMap
-          height={185}
+        <ZyppMap
+          height={195}
+          pickupCoordinate={order.pickupCoordinate}
+          dropoffCoordinate={order.dropoffCoordinate}
+          driverCoordinate={DRIVER_DEFAULT_COORDINATE}
           onBackPress={() => navigation.goBack()}
           topOffset={Math.max(insets.top + 8, 14)}
+          onRouteCalculated={({ distanceKm }) => {
+            setDeliveryDistanceKm(distanceKm);
+          }}
         />
 
         <ScrollView
@@ -72,11 +92,16 @@ export function DriverOrderDetailScreen({ navigation, route }: Props) {
           {/* Barra amarilla de precio real por km */}
           <View style={styles.rateBanner}>
             <Ionicons name="calculator-outline" size={20} color={colors.navy} />
-            <Text style={styles.rateBannerText}>
-              {formatSoles(realRate)} por km real (
-              {proposedPrice.toFixed(0)} ÷ {totalKm.toFixed(1).replace('.0', '')}{' '}
-              km)
-            </Text>
+            <View style={styles.rateTextGroup}>
+              <Text style={styles.rateBannerText}>
+                {formatSoles(realRate)} por km real ({proposedPrice.toFixed(0)} ÷{' '}
+                {totalKm.toFixed(1).replace('.0', '')} km)
+              </Text>
+              <Text style={styles.rateBannerSub}>
+                Rec. {formatSoles(recommendedPrice)} (S/ 0.90/km) · Mín.{' '}
+                {formatSoles(minimumPrice)} (S/ 0.80/km)
+              </Text>
+            </View>
           </View>
 
           {/* Tres cuadros con distancias */}
@@ -90,7 +115,7 @@ export function DriverOrderDetailScreen({ navigation, route }: Props) {
             <Card style={styles.distanceBox}>
               <Text style={styles.distLabel}>Recojo → Entrega</Text>
               <Text style={styles.distValue}>
-                {order.deliveryDistanceKm.toFixed(1)} km
+                {deliveryDistanceKm.toFixed(1)} km
               </Text>
             </Card>
             <Card style={styles.distanceBox}>
@@ -229,10 +254,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.sm,
   },
+  rateTextGroup: {
+    flex: 1,
+  },
   rateBannerText: {
     fontFamily: fontFamilies.extraBold,
     fontSize: fontSizes.md,
     color: colors.navy,
+  },
+  rateBannerSub: {
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 11,
+    color: colors.navy,
+    marginTop: 2,
   },
   distanceBoxesRow: {
     flexDirection: 'row',

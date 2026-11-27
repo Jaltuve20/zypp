@@ -9,10 +9,14 @@ import {
   Card,
   ComingSoonModal,
   PrimaryButton,
-  StaticRouteMap,
+  ZyppMap,
 } from '../../components';
 import { useZypp } from '../../context/ZyppContext';
-import { INITIAL_DRIVERS, ORDER_STATUS_STEPS } from '../../data/mockData';
+import {
+  DEFAULT_ROUTE,
+  INITIAL_DRIVERS,
+  ORDER_STATUS_STEPS,
+} from '../../data/mockData';
 import { RootStackParamList } from '../../navigation/types';
 import {
   colors,
@@ -52,8 +56,15 @@ export function OrderTrackingScreen({ navigation }: Props) {
     <View style={styles.outerViewport}>
       <StatusBar style="dark" />
       <View style={styles.appFrame}>
-        <StaticRouteMap
-          height={200}
+        <ZyppMap
+          height={210}
+          pickupCoordinate={
+            activeClientOrder?.pickupCoordinate ?? DEFAULT_ROUTE.pickupCoordinate
+          }
+          dropoffCoordinate={
+            activeClientOrder?.dropoffCoordinate ?? DEFAULT_ROUTE.dropoffCoordinate
+          }
+          driverCoordinate={liveDriver.coordinate}
           onBackPress={() => navigation.navigate('ClientTabs')}
           topOffset={Math.max(insets.top + 8, 14)}
         />
