@@ -15,6 +15,7 @@ import {
   WeeklyBarPoint,
 } from '../data/mockData';
 import { UserRole } from '../navigation/types';
+import { LatLng } from '../utils/directions';
 import {
   DRIVER_COMMISSION_RATE,
   MAX_SEARCH_RADIUS_KM,
@@ -27,6 +28,8 @@ export interface ActiveClientOrder {
   service: ServiceType;
   pickup: string;
   dropoff: string;
+  pickupCoordinate: LatLng;
+  dropoffCoordinate: LatLng;
   distanceKm: number;
   offerPrice: number;
   senderPhone: string;
@@ -61,6 +64,8 @@ interface ZyppContextValue {
   // Estado Cliente
   draftService: ServiceType;
   setDraftService: (service: ServiceType) => void;
+  draftRouteDistanceKm: number;
+  setDraftRouteDistanceKm: (km: number) => void;
   draftOfferPrice: number;
   setDraftOfferPrice: (price: number) => void;
   draftUrgentApplied: boolean;
@@ -118,6 +123,9 @@ export function ZyppProvider({ children }: { children: React.ReactNode }) {
 
   // Cliente
   const [draftService, setDraftService] = useState<ServiceType>('Moto');
+  const [draftRouteDistanceKm, setDraftRouteDistanceKm] = useState<number>(
+    DEFAULT_ROUTE.distanceKm
+  );
   const [draftOfferPrice, setDraftOfferPrice] = useState<number>(
     DEFAULT_ROUTE.initialOffer
   );
@@ -173,7 +181,9 @@ export function ZyppProvider({ children }: { children: React.ReactNode }) {
       service: draftService,
       pickup: DEFAULT_ROUTE.pickup,
       dropoff: DEFAULT_ROUTE.dropoff,
-      distanceKm: DEFAULT_ROUTE.distanceKm,
+      pickupCoordinate: DEFAULT_ROUTE.pickupCoordinate,
+      dropoffCoordinate: DEFAULT_ROUTE.dropoffCoordinate,
+      distanceKm: draftRouteDistanceKm,
       offerPrice: finalOffer,
       senderPhone,
       receiverPhone,
@@ -195,7 +205,9 @@ export function ZyppProvider({ children }: { children: React.ReactNode }) {
           service: draftService,
           pickup: DEFAULT_ROUTE.pickup,
           dropoff: DEFAULT_ROUTE.dropoff,
-          distanceKm: DEFAULT_ROUTE.distanceKm,
+          pickupCoordinate: DEFAULT_ROUTE.pickupCoordinate,
+          dropoffCoordinate: DEFAULT_ROUTE.dropoffCoordinate,
+          distanceKm: draftRouteDistanceKm,
           offerPrice: price,
           senderPhone: user.phone,
           receiverPhone: '999888777',
@@ -424,6 +436,8 @@ export function ZyppProvider({ children }: { children: React.ReactNode }) {
         switchUserRole,
         draftService,
         setDraftService,
+        draftRouteDistanceKm,
+        setDraftRouteDistanceKm,
         draftOfferPrice,
         setDraftOfferPrice: (price) => {
           setDraftOfferPrice(price);

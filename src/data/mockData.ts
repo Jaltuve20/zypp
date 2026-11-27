@@ -1,3 +1,5 @@
+import { LatLng } from '../utils/directions';
+
 export type ServiceType = 'Moto' | 'Paquete' | 'Compras';
 
 export type OrderStatusStep =
@@ -25,6 +27,7 @@ export interface DriverProfileData {
   plate: string;
   etaMinutes: number;
   distanceKm: number;
+  coordinate: LatLng;
   isOnline: boolean;
   ordersWithYou: number;
   isFavorite: boolean;
@@ -48,6 +51,8 @@ export interface AvailableDriverOrder {
   dropoffDistrict: string;
   pickupAddress: string;
   dropoffAddress: string;
+  pickupCoordinate: LatLng;
+  dropoffCoordinate: LatLng;
   pickupDistanceKm: number;
   deliveryDistanceKm: number;
   price: number;
@@ -80,9 +85,16 @@ export interface WeeklyBarPoint {
 export const DEFAULT_ROUTE = {
   pickup: 'Av. Larco 345, Miraflores',
   dropoff: 'Calle Berlín 120, San Isidro',
+  pickupCoordinate: { latitude: -12.1292, longitude: -77.0285 },
+  dropoffCoordinate: { latitude: -12.0941, longitude: -77.0367 },
   distanceKm: 6.0,
   initialOffer: 10.0,
 } as const;
+
+export const DRIVER_DEFAULT_COORDINATE: LatLng = {
+  latitude: -12.0842,
+  longitude: -77.0785,
+};
 
 export const INITIAL_DRIVERS: DriverProfileData[] = [
   {
@@ -95,6 +107,7 @@ export const INITIAL_DRIVERS: DriverProfileData[] = [
     plate: 'ABC-482',
     etaMinutes: 3,
     distanceKm: 1.4,
+    coordinate: { latitude: -12.1184, longitude: -77.0312 },
     isOnline: true,
     ordersWithYou: 4,
     isFavorite: true,
@@ -110,6 +123,7 @@ export const INITIAL_DRIVERS: DriverProfileData[] = [
     plate: 'M2K-915',
     etaMinutes: 5,
     distanceKm: 2.3,
+    coordinate: { latitude: -12.1095, longitude: -77.0398 },
     isOnline: true,
     ordersWithYou: 2,
     isFavorite: false,
@@ -125,6 +139,7 @@ export const INITIAL_DRIVERS: DriverProfileData[] = [
     plate: 'Z9P-310',
     etaMinutes: 2,
     distanceKm: 0.9,
+    coordinate: { latitude: -12.1245, longitude: -77.0241 },
     isOnline: true,
     ordersWithYou: 6,
     isFavorite: true,
@@ -140,6 +155,7 @@ export const INITIAL_DRIVERS: DriverProfileData[] = [
     plate: 'P4T-771',
     etaMinutes: 19,
     distanceKm: 8.2, // Más de 7 km: no aparece en ofertas al cliente
+    coordinate: { latitude: -12.055, longitude: -76.968 },
     isOnline: false,
     ordersWithYou: 3,
     isFavorite: true,
@@ -184,6 +200,8 @@ export const INITIAL_DRIVER_ORDERS: AvailableDriverOrder[] = [
     dropoffDistrict: 'Carabayllo',
     pickupAddress: 'Av. La Marina 2150, San Miguel',
     dropoffAddress: 'Av. Túpac Amaru 3410, Carabayllo',
+    pickupCoordinate: { latitude: -12.0776, longitude: -77.0928 },
+    dropoffCoordinate: { latitude: -11.9885, longitude: -77.0582 },
     pickupDistanceKm: 1.5,
     deliveryDistanceKm: 6.5,
     price: 20.0,
@@ -203,6 +221,8 @@ export const INITIAL_DRIVER_ORDERS: AvailableDriverOrder[] = [
     dropoffDistrict: 'Magdalena',
     pickupAddress: 'Av. Sucre 780, Pueblo Libre',
     dropoffAddress: 'Jr. Bolognesi 410, Magdalena',
+    pickupCoordinate: { latitude: -12.0762, longitude: -77.0631 },
+    dropoffCoordinate: { latitude: -12.0914, longitude: -77.0706 },
     pickupDistanceKm: 1.2,
     deliveryDistanceKm: 3.8,
     price: 9.0,
@@ -222,6 +242,8 @@ export const INITIAL_DRIVER_ORDERS: AvailableDriverOrder[] = [
     dropoffDistrict: 'Breña',
     pickupAddress: 'Av. Garcilaso 1140, Cercado',
     dropoffAddress: 'Jr. Loreto 540, Breña',
+    pickupCoordinate: { latitude: -12.0548, longitude: -77.0372 },
+    dropoffCoordinate: { latitude: -12.0596, longitude: -77.0512 },
     pickupDistanceKm: 1.0,
     deliveryDistanceKm: 3.0,
     price: 7.0,
@@ -241,6 +263,8 @@ export const INITIAL_DRIVER_ORDERS: AvailableDriverOrder[] = [
     dropoffDistrict: 'Ate',
     pickupAddress: 'Av. Pardo 300, Miraflores',
     dropoffAddress: 'Av. Nicolás Ayllón 4200, Ate',
+    pickupCoordinate: { latitude: -12.119, longitude: -77.029 },
+    dropoffCoordinate: { latitude: -12.0442, longitude: -76.9296 },
     pickupDistanceKm: 8.4, // Supera el radio máximo de 7 km: oculto al repartidor
     deliveryDistanceKm: 9.6,
     price: 22.0,

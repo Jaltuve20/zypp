@@ -8,6 +8,8 @@ export { SegmentedSelector } from './SegmentedSelector';
 export type { SelectorOption } from './SegmentedSelector';
 export { DocumentUploadButton } from './DocumentUploadButton';
 export { StaticRouteMap } from './StaticRouteMap';
+export { ZyppMap } from './ZyppMap';
+export type { ZyppMapProps, NearbyDriverPin, RouteCalculationInfo } from './mapTypes';
 export { Card } from './Card';
 export { TagChip } from './TagChip';
 export { AvatarBadge } from './AvatarBadge';
