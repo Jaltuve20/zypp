@@ -1,5 +1,20 @@
+// Pantallas de autenticación y registro
 export { LoginScreen } from './LoginScreen';
-export { HomeScreen } from './HomeScreen';
 export { RegisterScreen } from './RegisterScreen';
 export { DriverVerificationScreen } from './DriverVerificationScreen';
 export { VerificationPendingScreen } from './VerificationPendingScreen';
+
+// Pantallas del cliente
+export { ClientHomeScreen } from './client/ClientHomeScreen';
+export { OffersScreen } from './client/OffersScreen';
+export { OrderTrackingScreen } from './client/OrderTrackingScreen';
+export { FavoritesScreen } from './client/FavoritesScreen';
+export { OrdersHistoryScreen } from './client/OrdersHistoryScreen';
+export { ClientProfileScreen } from './client/ClientProfileScreen';
+
+// Pantallas del repartidor
+export { DriverOrdersScreen } from './driver/DriverOrdersScreen';
+export { DriverOrderDetailScreen } from './driver/DriverOrderDetailScreen';
+export { DriverDeliveryScreen } from './driver/DriverDeliveryScreen';
+export { DriverEarningsScreen } from './driver/DriverEarningsScreen';
+export { DriverProfileScreen } from './driver/DriverProfileScreen';

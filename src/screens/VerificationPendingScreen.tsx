@@ -1,10 +1,11 @@
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { PrimaryButton } from '../components';
+import { useZypp } from '../context/ZyppContext';
 import { RootStackParamList } from '../navigation/types';
 import {
   colors,
@@ -20,6 +21,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'RevisionPendiente'>;
 
 export function VerificationPendingScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { switchUserRole } = useZypp();
 
   return (
     <View style={styles.outerViewport}>
@@ -42,15 +44,29 @@ export function VerificationPendingScreen({ navigation }: Props) {
         </Text>
 
         <PrimaryButton
-          title="Volver al inicio"
+          title="Entrar como repartidor (demo)"
+          onPress={() => {
+            switchUserRole('Repartidor');
+            navigation.reset({
+              index: 0,
+              routes: [{ name: 'DriverTabs' }],
+            });
+          }}
+          style={styles.button}
+        />
+
+        <Pressable
           onPress={() =>
             navigation.reset({
               index: 0,
               routes: [{ name: 'Login' }],
             })
           }
-          style={styles.button}
-        />
+          style={styles.backLink}
+          accessibilityRole="button"
+        >
+          <Text style={styles.backLinkText}>Volver al inicio de sesión</Text>
+        </Pressable>
       </View>
     </View>
   );
@@ -90,6 +106,16 @@ const styles = StyleSheet.create({
   },
   button: {
     width: '100%',
-    maxWidth: 260,
+    maxWidth: 280,
+  },
+  backLink: {
+    marginTop: spacing.lg,
+    paddingVertical: spacing.sm,
+    paddingHorizontal: spacing.lg,
+  },
+  backLinkText: {
+    fontFamily: fontFamilies.semiBold,
+    fontSize: fontSizes.md,
+    color: colors.textSecondary,
   },
 });

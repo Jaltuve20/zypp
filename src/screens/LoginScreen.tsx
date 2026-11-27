@@ -22,6 +22,7 @@ import {
   PrimaryButton,
   ZyppLogo,
 } from '../components';
+import { useZypp } from '../context/ZyppContext';
 import { RootStackParamList } from '../navigation/types';
 import {
   colors,
@@ -44,6 +45,7 @@ const BENEFIT_TAGS = [
 
 export function LoginScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { user, setUser } = useZypp();
   const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   const [phone, setPhone] = useState('');
@@ -84,7 +86,13 @@ export function LoginScreen({ navigation }: Props) {
       return;
     }
     Keyboard.dismiss();
-    navigation.navigate('Inicio');
+    setUser((prev) => ({ ...prev, phone }));
+    navigation.reset({
+      index: 0,
+      routes: [
+        { name: user.role === 'Repartidor' ? 'DriverTabs' : 'ClientTabs' },
+      ],
+    });
   };
 
   const heroTopPadding = Math.max(insets.top + 16, 44);

@@ -21,6 +21,7 @@ import {
   SelectorOption,
   ZyppLogo,
 } from '../components';
+import { useZypp } from '../context/ZyppContext';
 import { RootStackParamList, UserRole } from '../navigation/types';
 import {
   colors,
@@ -47,6 +48,7 @@ const ROLE_OPTIONS: readonly SelectorOption<UserRole>[] = [
 
 export function RegisterScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { setUser } = useZypp();
   const phoneInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const emailInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const passwordInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -94,8 +96,18 @@ export function RegisterScreen({ navigation }: Props) {
 
     Keyboard.dismiss();
 
+    setUser((prev) => ({
+      ...prev,
+      name: fullName.trim(),
+      phone,
+      role,
+    }));
+
     if (role === 'Cliente') {
-      navigation.navigate('Inicio');
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'ClientTabs' }],
+      });
       return;
     }
 

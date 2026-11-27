@@ -9,14 +9,17 @@ Esta es una demo visual e interactiva sin servidor ni base de datos.
 
 ```text
 zypp/
-├── App.tsx                     # Punto de entrada y carga de la fuente Plus Jakarta Sans
+├── App.tsx                     # Punto de entrada, fuentes y estado global de la demo
 ├── app.json                    # Configuración de Expo
+├── eas.json                    # Perfil preview para generar APK de Android
 ├── src/
-│   ├── theme/                  # Colores, tipografía, tamaños y espaciados
-│   ├── components/             # Logo, fondo decorativo SVG, inputs, botones y modal
-│   ├── navigation/             # Navegación con React Navigation (Login, Inicio, Registro y Verificación)
-│   ├── screens/                # Pantallas de la app
-│   └── utils/                  # Validaciones compartidas de formularios
+│   ├── theme/                  # Colores, tipografía, tamaños y sombras
+│   ├── data/                   # Datos falsos de prueba (repartidores, clientes, pedidos)
+│   ├── context/                # Estado compartido entre flujo Cliente y Repartidor
+│   ├── components/             # Mapa SVG estático, tarjetas, inputs, botones y barra inferior
+│   ├── navigation/             # Navegación Stack + Bottom Tabs (Cliente y Repartidor)
+│   ├── screens/                # Pantallas de auth, client/ y driver/
+│   └── utils/                  # Validaciones de formularios y reglas de precios/km
 └── assets/                     # Íconos e imágenes de Expo
 ```
 

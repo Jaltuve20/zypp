@@ -10,6 +10,7 @@ import {
   SegmentedSelector,
   SelectorOption,
 } from '../components';
+import { useZypp } from '../context/ZyppContext';
 import { RootStackParamList, VehicleType } from '../navigation/types';
 import {
   colors,
@@ -42,6 +43,7 @@ const VEHICLE_OPTIONS: readonly SelectorOption<VehicleType>[] = [
 
 export function DriverVerificationScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { setUser } = useZypp();
 
   const [uploadedDocs, setUploadedDocs] = useState<Record<DocumentKey, boolean>>({
     dni: false,
@@ -113,7 +115,16 @@ export function DriverVerificationScreen({ navigation }: Props) {
         <View style={[styles.footer, { paddingBottom: bottomPadding }]}>
           <PrimaryButton
             title="Enviar para revisión"
-            onPress={() => navigation.navigate('RevisionPendiente')}
+            onPress={() => {
+              if (vehicleType) {
+                setUser((prev) => ({
+                  ...prev,
+                  role: 'Repartidor',
+                  vehicle: vehicleType,
+                }));
+              }
+              navigation.navigate('RevisionPendiente');
+            }}
             disabled={!canSubmit}
           />
         </View>

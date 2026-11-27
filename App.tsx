@@ -9,6 +9,7 @@ import {
   PlusJakartaSans_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/plus-jakarta-sans';
+import { ZyppProvider } from './src/context/ZyppContext';
 import { RootNavigator } from './src/navigation/RootNavigator';
 import { colors } from './src/theme';
 
@@ -31,7 +32,9 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <RootNavigator />
+      <ZyppProvider>
+        <RootNavigator />
+      </ZyppProvider>
     </SafeAreaProvider>
   );
 }

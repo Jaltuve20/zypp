@@ -7,10 +7,28 @@ export interface DriverDraftData {
   email: string;
 }
 
+export type ClientTabParamList = {
+  Inicio: undefined;
+  Favoritos: undefined;
+  Pedidos: undefined;
+  Perfil: undefined;
+};
+
+export type DriverTabParamList = {
+  Pedidos: undefined;
+  Ganancias: undefined;
+  Perfil: undefined;
+};
+
 export type RootStackParamList = {
   Login: undefined;
-  Inicio: undefined;
   Registro: undefined;
   VerificacionRepartidor: DriverDraftData | undefined;
   RevisionPendiente: undefined;
+  ClientTabs: undefined;
+  Ofertas: undefined;
+  SeguimientoPedido: undefined;
+  DriverTabs: undefined;
+  DetallePedidoRepartidor: { orderId: string };
+  EntregaRepartidor: undefined;
 };

@@ -2,12 +2,17 @@ import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
+  DriverDeliveryScreen,
+  DriverOrderDetailScreen,
   DriverVerificationScreen,
-  HomeScreen,
   LoginScreen,
+  OffersScreen,
+  OrderTrackingScreen,
   RegisterScreen,
   VerificationPendingScreen,
 } from '../screens';
+import { ClientTabs } from './ClientTabs';
+import { DriverTabs } from './DriverTabs';
 import { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -23,7 +28,6 @@ export function RootNavigator() {
         }}
       >
         <Stack.Screen name="Login" component={LoginScreen} />
-        <Stack.Screen name="Inicio" component={HomeScreen} />
         <Stack.Screen name="Registro" component={RegisterScreen} />
         <Stack.Screen
           name="VerificacionRepartidor"
@@ -32,6 +36,22 @@ export function RootNavigator() {
         <Stack.Screen
           name="RevisionPendiente"
           component={VerificationPendingScreen}
+        />
+
+        {/* Flujo Cliente */}
+        <Stack.Screen name="ClientTabs" component={ClientTabs} />
+        <Stack.Screen name="Ofertas" component={OffersScreen} />
+        <Stack.Screen name="SeguimientoPedido" component={OrderTrackingScreen} />
+
+        {/* Flujo Repartidor */}
+        <Stack.Screen name="DriverTabs" component={DriverTabs} />
+        <Stack.Screen
+          name="DetallePedidoRepartidor"
+          component={DriverOrderDetailScreen}
+        />
+        <Stack.Screen
+          name="EntregaRepartidor"
+          component={DriverDeliveryScreen}
         />
       </Stack.Navigator>
     </NavigationContainer>
