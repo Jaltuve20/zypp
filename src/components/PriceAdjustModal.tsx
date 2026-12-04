@@ -18,6 +18,7 @@ interface PriceAdjustModalProps {
   subtitle: string;
   initialPrice: number;
   minPrice?: number;
+  minMessage?: string;
   confirmLabel?: string;
   onConfirm: (price: number) => void;
   onClose: () => void;
@@ -29,6 +30,7 @@ export function PriceAdjustModal({
   subtitle,
   initialPrice,
   minPrice = 1,
+  minMessage,
   confirmLabel = 'Enviar contraoferta',
   onConfirm,
   onClose,
@@ -48,7 +50,7 @@ export function PriceAdjustModal({
     if (candidate < minPrice) {
       setPrice(minPrice);
       setMinWarning(
-        `El precio mínimo permitido es ${formatSoles(minPrice)} (S/ 0.80 por km).`
+        minMessage ?? `El precio mínimo permitido es ${formatSoles(minPrice)} (S/ 0.80 por km).`
       );
       return;
     }

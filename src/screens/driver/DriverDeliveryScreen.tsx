@@ -1,16 +1,33 @@
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { Card, PrimaryButton, ZyppMap } from '../../components';
+import {
+  Card,
+  ConfirmDialog,
+  DeliveryCountdown,
+  OpenInMapsModal,
+  PrimaryButton,
+  ZyppMap,
+} from '../../components';
 import { useZypp } from '../../context/ZyppContext';
 import {
   DEFAULT_ROUTE,
   DRIVER_DEFAULT_COORDINATE,
   ORDER_STATUS_STEPS,
+  getOrderStops,
 } from '../../data/mockData';
+import { ARRIVAL_RADIUS_METERS, DEMO_MODE } from '../../config/appConfig';
+import { useUserLocation } from '../../hooks/useUserLocation';
 import { RootStackParamList } from '../../navigation/types';
 import {
   colors,
@@ -21,23 +38,60 @@ import {
   sizes,
   spacing,
 } from '../../theme';
+import { LatLng, estimateMinutesFromKm, haversineMeters } from '../../utils/directions';
 import { DRIVER_COMMISSION_RATE, formatSoles, roundCurrency } from '../../utils/pricing';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EntregaRepartidor'>;
 
+interface NavTarget {
+  label: string;
+  address: string;
+  coordinate: LatLng;
+}
+
+function formatDistance(meters: number) {
+  return meters >= 1000 ? `${(meters / 1000).toFixed(1)} km` : `${Math.round(meters)} m`;
+}
+
 export function DriverDeliveryScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
-  const { activeDriverDelivery, advanceDriverDeliveryStatus } = useZypp();
+  const { height: windowHeight } = useWindowDimensions();
+  const {
+    activeDriverDelivery,
+    confirmClientAcceptedDriver,
+    driverArrivedAtPickup,
+    driverStartDelivery,
+    driverCompleteStop,
+  } = useZypp();
+  const { coordinate: realCoordinate } = useUserLocation();
+
   const [wentOfflineNotice, setWentOfflineNotice] = useState(false);
+  const [routeMinutes, setRouteMinutes] = useState<number | null>(null);
+  const [navTarget, setNavTarget] = useState<NavTarget | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const delivery = activeDriverDelivery;
+  const order = delivery?.order;
+  const stops = order ? getOrderStops(order) : [];
   const statusIndex = delivery?.statusIndex ?? 0;
   const isDelivered = statusIndex === ORDER_STATUS_STEPS.length - 1;
+  const clientAccepted = delivery?.clientAccepted ?? false;
   const agreedPrice = delivery?.agreedPrice ?? 20;
   const commission = roundCurrency(agreedPrice * DRIVER_COMMISSION_RATE);
+  const completedStops = delivery?.completedStops ?? 0;
+  const isLastStop = completedStops >= stops.length - 1;
 
-  const handleAdvance = () => {
-    const result = advanceDriverDeliveryStatus();
+  const pickupCoordinate = order?.pickupCoordinate ?? DEFAULT_ROUTE.pickupCoordinate;
+  const driverCoordinate = realCoordinate ?? DRIVER_DEFAULT_COORDINATE;
+  const distanceToPickup = haversineMeters(driverCoordinate, pickupCoordinate);
+  const atPickup = distanceToPickup <= ARRIVAL_RADIUS_METERS;
+
+  const minutesForRoute =
+    routeMinutes ?? estimateMinutesFromKm(order?.deliveryDistanceKm ?? 3);
+
+  const handleConfirmStop = () => {
+    setConfirmOpen(false);
+    const result = driverCompleteStop();
     if (result.wentOfflineDueToBalance) {
       setWentOfflineNotice(true);
     }
@@ -48,16 +102,18 @@ export function DriverDeliveryScreen({ navigation }: Props) {
       <StatusBar style="dark" />
       <View style={styles.appFrame}>
         <ZyppMap
-          height={195}
-          pickupCoordinate={
-            delivery?.order.pickupCoordinate ?? DEFAULT_ROUTE.pickupCoordinate
+          height={Math.round(Math.min(Math.max(windowHeight * 0.4, 260), 460))}
+          pickupCoordinate={pickupCoordinate}
+          dropoffCoordinates={
+            stops.length > 0
+              ? stops.map((st) => st.coordinate)
+              : [DEFAULT_ROUTE.dropoffCoordinate]
           }
-          dropoffCoordinate={
-            delivery?.order.dropoffCoordinate ?? DEFAULT_ROUTE.dropoffCoordinate
-          }
-          driverCoordinate={DRIVER_DEFAULT_COORDINATE}
+          driverCoordinate={driverCoordinate}
+          showLocateButton
           onBackPress={() => navigation.navigate('DriverTabs')}
           topOffset={Math.max(insets.top + 8, 14)}
+          onRouteCalculated={({ durationMinutes }) => setRouteMinutes(durationMinutes)}
         />
 
         <ScrollView
@@ -73,20 +129,217 @@ export function DriverDeliveryScreen({ navigation }: Props) {
             <Text style={styles.priceBadge}>{formatSoles(agreedPrice)}</Text>
           </View>
 
-          {delivery ? (
+          {/* Esperando confirmación del cliente */}
+          {delivery && !clientAccepted ? (
+            <Card style={styles.waitingCard}>
+              <Ionicons name="hourglass-outline" size={30} color={colors.navy} />
+              <Text style={styles.waitingTitle}>Esperando al cliente</Text>
+              <Text style={styles.waitingSub}>
+                Cuando el cliente te acepte verás los números de teléfono y podrás
+                abrir los puntos A y B en Maps o Waze.
+              </Text>
+              {DEMO_MODE ? (
+                <PrimaryButton
+                  title="Simular que el cliente me aceptó (demo)"
+                  onPress={confirmClientAcceptedDriver}
+                  style={styles.demoBtn}
+                />
+              ) : null}
+            </Card>
+          ) : null}
+
+          {/* Datos del envío */}
+          {delivery && order ? (
             <Card style={styles.infoCard}>
               <Text style={styles.routeTitle}>
-                {delivery.order.pickupDistrict} →{' '}
-                {delivery.order.dropoffDistrict}
+                {order.pickupDistrict} → {order.dropoffDistrict}
               </Text>
+
               <Text style={styles.infoLine}>
-                Recojo: {delivery.order.pickupAddress} (+51{' '}
-                {delivery.order.senderPhone})
+                <Text style={styles.infoBold}>Punto A · Recojo: </Text>
+                {order.pickupAddress}
               </Text>
-              <Text style={styles.infoLine}>
-                Entrega: {delivery.order.dropoffAddress} (+51{' '}
-                {delivery.order.receiverPhone})
-              </Text>
+              {clientAccepted ? (
+                <Text style={styles.infoLine}>
+                  <Text style={styles.infoBold}>Quien entrega: </Text>+51{' '}
+                  {order.senderPhone}
+                </Text>
+              ) : null}
+
+              {stops.map((stop, index) => (
+                <View key={stop.id} style={styles.stopBlock}>
+                  <Text style={styles.infoLine}>
+                    <Text style={styles.infoBold}>
+                      {stops.length > 1
+                        ? `Entrega ${index + 1} (B${index + 1}): `
+                        : 'Punto B · Entrega: '}
+                    </Text>
+                    {stop.address}
+                    {index < completedStops ? '  ✓' : ''}
+                  </Text>
+                  {clientAccepted ? (
+                    <Text style={styles.infoLine}>
+                      <Text style={styles.infoBold}>Quien recibe: </Text>+51{' '}
+                      {stop.phone}
+                    </Text>
+                  ) : null}
+                </View>
+              ))}
+
+              {!clientAccepted ? (
+                <View style={styles.lockedBox}>
+                  <Ionicons name="lock-closed-outline" size={16} color={colors.navy} />
+                  <Text style={styles.lockedText}>
+                    Los teléfonos se muestran cuando el cliente te acepte.
+                  </Text>
+                </View>
+              ) : null}
+
+              <Pressable
+                onPress={() =>
+                  navigation.navigate('ChatPedido', {
+                    orderId: order.id,
+                    counterpartName: order.clientName,
+                    counterpartInitials: order.clientInitials,
+                  })
+                }
+                style={styles.chatButton}
+                accessibilityRole="button"
+              >
+                <Ionicons name="chatbubble-outline" size={18} color={colors.navy} />
+                <Text style={styles.chatButtonText}>Chat con el cliente</Text>
+              </Pressable>
+            </Card>
+          ) : null}
+
+          {/* Abrir en Maps / Waze */}
+          {delivery && order && clientAccepted && !isDelivered ? (
+            <Card style={styles.navCard}>
+              <Text style={styles.sectionTitle}>Navegar con Maps o Waze</Text>
+              <View style={styles.navRow}>
+                <Pressable
+                  onPress={() =>
+                    setNavTarget({
+                      label: 'punto A',
+                      address: order.pickupAddress,
+                      coordinate: order.pickupCoordinate,
+                    })
+                  }
+                  style={styles.navBtn}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="navigate" size={18} color={colors.navy} />
+                  <Text style={styles.navBtnText}>Abrir punto A</Text>
+                </Pressable>
+
+                {stops.length === 1 ? (
+                  <Pressable
+                    onPress={() =>
+                      setNavTarget({
+                        label: 'punto B',
+                        address: stops[0].address,
+                        coordinate: stops[0].coordinate,
+                      })
+                    }
+                    style={styles.navBtn}
+                    accessibilityRole="button"
+                  >
+                    <Ionicons name="navigate" size={18} color={colors.navy} />
+                    <Text style={styles.navBtnText}>Abrir punto B</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+
+              {stops.length > 1 ? (
+                <View style={styles.navRowWrap}>
+                  {stops.map((stop, index) => (
+                    <Pressable
+                      key={stop.id}
+                      onPress={() =>
+                        setNavTarget({
+                          label: `punto B${index + 1}`,
+                          address: stop.address,
+                          coordinate: stop.coordinate,
+                        })
+                      }
+                      style={styles.navBtnSmall}
+                      accessibilityRole="button"
+                    >
+                      <Ionicons name="navigate" size={16} color={colors.navy} />
+                      <Text style={styles.navBtnText}>Abrir punto B{index + 1}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ) : null}
+            </Card>
+          ) : null}
+
+          {/* Acciones del estado del envío (las controla el repartidor) */}
+          {delivery && clientAccepted && !isDelivered ? (
+            <Card style={styles.actionCard}>
+              {statusIndex === 0 ? (
+                <>
+                  <Text style={styles.sectionTitle}>Ve al punto de recojo</Text>
+                  <Text style={styles.actionHint}>
+                    Estás a {formatDistance(distanceToPickup)} del punto A.
+                    {atPickup
+                      ? ' ¡Ya llegaste!'
+                      : ` Acércate a menos de ${ARRIVAL_RADIUS_METERS} m para habilitar el botón.`}
+                  </Text>
+                  <PrimaryButton
+                    title="Ya me encuentro aquí"
+                    disabled={!atPickup}
+                    onPress={driverArrivedAtPickup}
+                  />
+                  {DEMO_MODE && !atPickup ? (
+                    <Pressable
+                      onPress={driverArrivedAtPickup}
+                      style={styles.demoLink}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.demoLinkText}>Simular llegada (demo)</Text>
+                    </Pressable>
+                  ) : null}
+                </>
+              ) : null}
+
+              {statusIndex === 1 ? (
+                <>
+                  <Text style={styles.sectionTitle}>Llegaste al recojo</Text>
+                  <Text style={styles.actionHint}>
+                    Ya avisamos al cliente. Cuando tengas el pedido, inicia la entrega:
+                    se activa el cronómetro con el tiempo de la ruta + 5 minutos.
+                  </Text>
+                  <PrimaryButton
+                    title="Iniciar entrega"
+                    onPress={() => driverStartDelivery(minutesForRoute)}
+                  />
+                </>
+              ) : null}
+
+              {statusIndex === 2 ? (
+                <>
+                  {delivery.deliveryEndsAt && delivery.deliveryTotalMinutes ? (
+                    <DeliveryCountdown
+                      endsAt={delivery.deliveryEndsAt}
+                      totalMinutes={delivery.deliveryTotalMinutes}
+                    />
+                  ) : null}
+                  <Text style={styles.actionHint}>
+                    {stops.length > 1
+                      ? `Entregas realizadas: ${completedStops} de ${stops.length}.`
+                      : 'Cuando entregues el pedido, finaliza la orden.'}
+                  </Text>
+                  <PrimaryButton
+                    title={
+                      isLastStop
+                        ? 'Entregado'
+                        : `Entregado (punto ${completedStops + 1} de ${stops.length})`
+                    }
+                    onPress={() => setConfirmOpen(true)}
+                  />
+                </>
+              ) : null}
             </Card>
           ) : null}
 
@@ -117,14 +370,6 @@ export function DriverDeliveryScreen({ navigation }: Props) {
                 </View>
               );
             })}
-
-            {!isDelivered ? (
-              <PrimaryButton
-                title="Avanzar estado"
-                onPress={handleAdvance}
-                style={styles.advanceBtn}
-              />
-            ) : null}
           </Card>
 
           {isDelivered ? (
@@ -152,6 +397,31 @@ export function DriverDeliveryScreen({ navigation }: Props) {
             </Card>
           ) : null}
         </ScrollView>
+
+        <OpenInMapsModal
+          visible={navTarget !== null}
+          label={navTarget?.label ?? ''}
+          address={navTarget?.address}
+          coordinate={navTarget?.coordinate ?? null}
+          onClose={() => setNavTarget(null)}
+        />
+
+        <ConfirmDialog
+          visible={confirmOpen}
+          title={
+            isLastStop
+              ? '¿Seguro que deseas finalizar la orden?'
+              : `¿Confirmas la entrega del punto ${completedStops + 1}?`
+          }
+          message={
+            isLastStop
+              ? 'Al finalizar, el pedido se marca como entregado y se descuenta la comisión.'
+              : undefined
+          }
+          confirmLabel={isLastStop ? 'Sí, finalizar' : 'Sí, entregado'}
+          onConfirm={handleConfirmStop}
+          onCancel={() => setConfirmOpen(false)}
+        />
       </View>
     </View>
   );
@@ -209,6 +479,121 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
     lineHeight: lineHeights.xs,
     color: colors.textSecondary,
+  },
+  chatButton: {
+    height: sizes.buttonCompactHeight,
+    borderRadius: radii.button,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    backgroundColor: colors.white,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.sm,
+  },
+  chatButtonText: {
+    fontFamily: fontFamilies.bold,
+    fontSize: fontSizes.md,
+    color: colors.navy,
+  },
+  infoBold: {
+    fontFamily: fontFamilies.bold,
+    color: colors.navy,
+  },
+  stopBlock: {
+    gap: 2,
+  },
+  waitingCard: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.warningBackground,
+  },
+  waitingTitle: {
+    fontFamily: fontFamilies.extraBold,
+    fontSize: fontSizes.lg,
+    color: colors.navy,
+  },
+  waitingSub: {
+    fontFamily: fontFamilies.medium,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
+    color: colors.navy,
+    textAlign: 'center',
+  },
+  demoBtn: {
+    width: '100%',
+    marginTop: spacing.sm,
+  },
+  lockedBox: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    backgroundColor: colors.warningBackground,
+    borderRadius: radii.sm,
+    padding: spacing.md,
+    marginTop: spacing.xs,
+  },
+  lockedText: {
+    flex: 1,
+    fontFamily: fontFamilies.semiBold,
+    fontSize: 11,
+    color: colors.navy,
+  },
+  navCard: {
+    gap: spacing.md,
+  },
+  navRow: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  navRowWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+  },
+  navBtn: {
+    flex: 1,
+    height: sizes.buttonCompactHeight,
+    borderRadius: radii.button,
+    backgroundColor: colors.yellow,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  navBtnSmall: {
+    height: 42,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.button,
+    backgroundColor: colors.yellow,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  navBtnText: {
+    fontFamily: fontFamilies.bold,
+    fontSize: fontSizes.md,
+    color: colors.navy,
+  },
+  actionCard: {
+    gap: spacing.md,
+  },
+  actionHint: {
+    fontFamily: fontFamilies.medium,
+    fontSize: fontSizes.sm,
+    lineHeight: lineHeights.sm,
+    color: colors.textSecondary,
+  },
+  demoLink: {
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+  },
+  demoLinkText: {
+    fontFamily: fontFamilies.semiBold,
+    fontSize: fontSizes.xs,
+    color: colors.textSecondary,
+    textDecorationLine: 'underline',
   },
   stepsCard: {
     gap: spacing.md,

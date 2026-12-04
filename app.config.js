@@ -50,5 +50,10 @@ module.exports = {
         },
       ],
     ],
+    extra: {
+      eas: {
+        projectId: '36311d5b-354d-4c6b-b2cf-1fcc8cbbee73',
+      },
+    },
   },
 };

@@ -1,3 +1,5 @@
+import { FALLBACK_SPEED_KMH } from '../config/appConfig';
+
 export interface LatLng {
   latitude: number;
   longitude: number;
@@ -7,8 +9,13 @@ export interface RouteCalculationResult {
   coordinates: LatLng[];
   distanceKm: number;
   durationText: string;
+  durationMinutes: number;
   usedFallback: boolean;
   errorMessage?: string;
+}
+
+export function estimateMinutesFromKm(distanceKm: number): number {
+  return Math.max(1, Math.round((distanceKm / FALLBACK_SPEED_KMH) * 60));
 }
 
 export function decodePolyline(encoded: string): LatLng[] {
@@ -70,77 +77,179 @@ export function haversineKm(origin: LatLng, destination: LatLng): number {
   return Math.max(0.5, Math.round(raw * 10) / 10);
 }
 
-export async function fetchDirectionsRoute(
-  origin: LatLng,
-  destination: LatLng
+export function sumPolylineDistanceKm(points: LatLng[]): number {
+  if (points.length < 2) return 0;
+  let total = 0;
+  for (let i = 0; i < points.length - 1; i++) {
+    total += haversineKm(points[i], points[i + 1]);
+  }
+  return Math.max(0.5, Math.round(total * 10) / 10);
+}
+
+export async function fetchMultiStopDirectionsRoute(
+  stops: LatLng[]
 ): Promise<RouteCalculationResult> {
+  if (stops.length < 2) {
+    return {
+      coordinates: stops,
+      distanceKm: 0,
+      durationText: '0 min',
+      durationMinutes: 0,
+      usedFallback: true,
+    };
+  }
+
+  const origin = stops[0];
+  const destination = stops[stops.length - 1];
+  const intermediateWaypoints = stops.slice(1, -1);
+
   const apiKey = process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const fallbackDistanceKm = haversineKm(origin, destination);
-  const fallbackCoordinates = [origin, destination];
+  const fallbackDistanceKm = sumPolylineDistanceKm(stops);
+  const fallbackCoordinates = stops;
 
   if (!apiKey) {
     return {
       coordinates: fallbackCoordinates,
       distanceKm: fallbackDistanceKm,
       durationText: 'Estimado',
+      durationMinutes: estimateMinutesFromKm(fallbackDistanceKm),
       usedFallback: true,
       errorMessage:
         'Falta la clave EXPO_PUBLIC_GOOGLE_MAPS_API_KEY en tu archivo .env.',
     };
   }
 
+  const fallback = (errorMessage: string): RouteCalculationResult => ({
+    coordinates: fallbackCoordinates,
+    distanceKm: fallbackDistanceKm,
+    durationText: 'Estimado',
+    durationMinutes: estimateMinutesFromKm(fallbackDistanceKm),
+    usedFallback: true,
+    errorMessage,
+  });
+
+  // 1) Routes API (la nueva). 2) Directions API (la clásica). Se usa la que responda.
+  let routesApiError = '';
+  let legacyError = '';
+
   try {
+    const body: Record<string, unknown> = {
+      origin: { location: { latLng: origin } },
+      destination: { location: { latLng: destination } },
+      travelMode: 'DRIVE',
+      languageCode: 'es',
+    };
+    if (intermediateWaypoints.length > 0) {
+      body.intermediates = intermediateWaypoints.map((w) => ({
+        location: { latLng: w },
+      }));
+    }
+    const res = await fetch(
+      'https://routes.googleapis.com/directions/v2:computeRoutes',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Goog-Api-Key': apiKey,
+          'X-Goog-FieldMask':
+            'routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline',
+        },
+        body: JSON.stringify(body),
+      }
+    );
+    const data = await res.json();
+    const route = data?.routes?.[0];
+    if (res.ok && route?.polyline?.encodedPolyline) {
+      const meters = Number(route.distanceMeters ?? 0);
+      const seconds = parseInt(String(route.duration ?? '0').replace('s', ''), 10) || 0;
+      const minutes = Math.max(1, Math.round(seconds / 60));
+      return {
+        coordinates: decodePolyline(route.polyline.encodedPolyline),
+        distanceKm: Math.max(0.5, Math.round(meters / 100) / 10),
+        durationText: `${minutes} min`,
+        durationMinutes: minutes,
+        usedFallback: false,
+      };
+    }
+    routesApiError = data?.error?.status ?? (res.ok ? 'SIN_RUTA' : `HTTP ${res.status}`);
+  } catch {
+    routesApiError = 'SIN_CONEXION';
+  }
+
+  try {
+    const waypointsParam =
+      intermediateWaypoints.length > 0
+        ? `&waypoints=${intermediateWaypoints
+            .map((w) => `${w.latitude},${w.longitude}`)
+            .join('|')}`
+        : '';
+
     const url =
       `https://maps.googleapis.com/maps/api/directions/json` +
       `?origin=${origin.latitude},${origin.longitude}` +
       `&destination=${destination.latitude},${destination.longitude}` +
+      waypointsParam +
       `&mode=driving&language=es&key=${encodeURIComponent(apiKey)}`;
 
     const response = await fetch(url);
-    if (!response.ok) {
-      return {
-        coordinates: fallbackCoordinates,
-        distanceKm: fallbackDistanceKm,
-        durationText: 'Estimado',
-        usedFallback: true,
-        errorMessage:
-          'No se pudo conectar con Google Directions. Revisa tu conexión a internet.',
-      };
-    }
-
     const data = await response.json();
     const firstRoute = data?.routes?.[0];
-    const firstLeg = firstRoute?.legs?.[0];
+    const legs = Array.isArray(firstRoute?.legs) ? firstRoute.legs : [];
     const encodedPolyline = firstRoute?.overview_polyline?.points;
 
-    if (data?.status !== 'OK' || !firstLeg || !encodedPolyline) {
+    if (data?.status === 'OK' && legs.length > 0 && encodedPolyline) {
+      const totalMeters = legs.reduce(
+        (sum: number, leg: any) => sum + Number(leg?.distance?.value ?? 0),
+        0
+      );
+      const totalSeconds = legs.reduce(
+        (sum: number, leg: any) => sum + Number(leg?.duration?.value ?? 0),
+        0
+      );
+      const totalMinutes = Math.max(1, Math.round(totalSeconds / 60));
       return {
-        coordinates: fallbackCoordinates,
-        distanceKm: fallbackDistanceKm,
-        durationText: 'Estimado',
-        usedFallback: true,
-        errorMessage:
-          'No se pudo calcular la ruta real. Verifica en Google Cloud que Directions API esté habilitada.',
+        coordinates: decodePolyline(encodedPolyline),
+        distanceKm: Math.max(0.5, Math.round((totalMeters / 1000) * 10) / 10),
+        durationText: `${totalMinutes} min`,
+        durationMinutes: totalMinutes,
+        usedFallback: false,
       };
     }
-
-    const meters = Number(firstLeg.distance?.value ?? 0);
-    const distanceKm = Math.max(0.5, Math.round((meters / 1000) * 10) / 10);
-
-    return {
-      coordinates: decodePolyline(encodedPolyline),
-      distanceKm,
-      durationText: String(firstLeg.duration?.text ?? 'Estimado'),
-      usedFallback: false,
-    };
+    legacyError = String(data?.status ?? `HTTP ${response.status}`);
   } catch {
-    return {
-      coordinates: fallbackCoordinates,
-      distanceKm: fallbackDistanceKm,
-      durationText: 'Estimado',
-      usedFallback: true,
-      errorMessage:
-        'Sin conexión a internet. Mostrando ruta aproximada de demostración.',
-    };
+    legacyError = 'SIN_CONEXION';
   }
+
+  if (routesApiError === 'SIN_CONEXION' && legacyError === 'SIN_CONEXION') {
+    return fallback('Sin conexión a internet. Mostrando ruta aproximada.');
+  }
+  if (legacyError === 'ZERO_RESULTS' || routesApiError === 'SIN_RUTA') {
+    return fallback(
+      'Google no encontró una ruta en moto/auto entre esos puntos. Mostrando línea aproximada.'
+    );
+  }
+  return fallback(
+    `No se pudo calcular la ruta real (Routes API: ${routesApiError || '-'} · Directions: ${legacyError || '-'}). ` +
+      'Habilita "Routes API" (o "Directions API") en Google Cloud y revisa que la clave no esté restringida a apps Android.'
+  );
+}
+
+export async function fetchDirectionsRoute(
+  origin: LatLng,
+  destination: LatLng
+): Promise<RouteCalculationResult> {
+  return fetchMultiStopDirectionsRoute([origin, destination]);
+}
+
+export function haversineMeters(a: LatLng, b: LatLng): number {
+  const toRad = (deg: number) => (deg * Math.PI) / 180;
+  const R = 6371000;
+  const dLat = toRad(b.latitude - a.latitude);
+  const dLon = toRad(b.longitude - a.longitude);
+  const h =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(a.latitude)) *
+      Math.cos(toRad(b.latitude)) *
+      Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
 }

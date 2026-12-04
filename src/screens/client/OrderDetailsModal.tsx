@@ -27,13 +27,12 @@ import { validatePhone } from '../../utils/validation';
 interface OrderDetailsModalProps {
   visible: boolean;
   baseOffer: number;
+  defaultUrgent?: boolean;
   defaultSenderPhone: string;
   onClose: () => void;
   onConfirm: (details: {
     senderPhone: string;
-    receiverPhone: string;
     description: string;
-    multiStop: boolean;
     thermalBag: boolean;
     urgent: boolean;
     finalOffer: number;
@@ -43,6 +42,7 @@ interface OrderDetailsModalProps {
 export function OrderDetailsModal({
   visible,
   baseOffer,
+  defaultUrgent = false,
   defaultSenderPhone,
   onClose,
   onConfirm,
@@ -50,24 +50,22 @@ export function OrderDetailsModal({
   const insets = useSafeAreaInsets();
 
   const [senderPhone, setSenderPhone] = useState(defaultSenderPhone);
-  const [receiverPhone, setReceiverPhone] = useState('');
   const [description, setDescription] = useState('');
-  const [multiStop, setMultiStop] = useState(false);
   const [thermalBag, setThermalBag] = useState(false);
   const [urgent, setUrgent] = useState(false);
 
   const [errors, setErrors] = useState<{
     senderPhone?: string;
-    receiverPhone?: string;
     description?: string;
   }>({});
 
   useEffect(() => {
     if (visible) {
       setSenderPhone(defaultSenderPhone);
+      setUrgent(defaultUrgent);
       setErrors({});
     }
-  }, [visible, defaultSenderPhone]);
+  }, [visible, defaultSenderPhone, defaultUrgent]);
 
   const urgentSuggested = roundCurrency(baseOffer + URGENT_SURCHARGE);
   const finalOffer = urgent ? urgentSuggested : baseOffer;
@@ -75,7 +73,6 @@ export function OrderDetailsModal({
   const handleConfirm = () => {
     const nextErrors = {
       senderPhone: validatePhone(senderPhone),
-      receiverPhone: validatePhone(receiverPhone),
       description: !description.trim()
         ? 'Cuéntanos qué vamos a enviar.'
         : undefined,
@@ -88,9 +85,7 @@ export function OrderDetailsModal({
 
     onConfirm({
       senderPhone,
-      receiverPhone,
       description: description.trim(),
-      multiStop,
       thermalBag,
       urgent,
       finalOffer,
@@ -153,22 +148,6 @@ export function OrderDetailsModal({
               />
 
               <FormInput
-                iconName="call-outline"
-                prefixText="+51"
-                placeholder="Celular de quien recibe"
-                keyboardType="phone-pad"
-                maxLength={9}
-                value={receiverPhone}
-                onChangeText={(text) => {
-                  setReceiverPhone(text.replace(/\D/g, '').slice(0, 9));
-                  if (errors.receiverPhone) {
-                    setErrors((prev) => ({ ...prev, receiverPhone: undefined }));
-                  }
-                }}
-                error={errors.receiverPhone}
-              />
-
-              <FormInput
                 iconName="cube-outline"
                 placeholder="¿Qué enviamos?"
                 value={description}
@@ -183,13 +162,6 @@ export function OrderDetailsModal({
             </View>
 
             <View style={styles.switchesCard}>
-              <SwitchRow
-                label="Varios puntos"
-                subtitle="Incluye paradas adicionales en la ruta"
-                value={multiStop}
-                onValueChange={setMultiStop}
-              />
-              <View style={styles.divider} />
               <SwitchRow
                 label="Mochila térmica"
                 subtitle="Ideal para comida o bebidas"

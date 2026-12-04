@@ -1,25 +1,48 @@
 import React, { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import Svg, { Circle, Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect, Text as SvgText } from 'react-native-svg';
 import * as Location from 'expo-location';
 import { Ionicons } from '@expo/vector-icons';
 import { colors, fontFamilies, fontSizes, radii, shadows, spacing } from '../theme';
-import { fetchDirectionsRoute } from '../utils/directions';
-import { ZyppMapProps } from './mapTypes';
+import { fetchMultiStopDirectionsRoute } from '../utils/directions';
+import { ZyppMapProps, resolveDropoffs } from './mapTypes';
 
 export function ZyppMap({
   height = 240,
   pickupCoordinate,
   dropoffCoordinate,
+  dropoffCoordinates,
   driverCoordinate,
   nearbyDrivers,
   badgeText,
   onBackPress,
   topOffset = 16,
+  showLocateButton = false,
   onRouteCalculated,
 }: ZyppMapProps) {
   const [userLocationLabel, setUserLocationLabel] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const dropoffs = resolveDropoffs({ dropoffCoordinate, dropoffCoordinates });
+  const pointsKey = [pickupCoordinate, ...dropoffs]
+    .map((p) => (p ? `${p.latitude},${p.longitude}` : 'x'))
+    .join('|');
+
+  const handleLocateMe = async () => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setNotice('Permiso de ubicación denegado.');
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({});
+      setNotice(null);
+      setUserLocationLabel(
+        `Tu ubicación: ${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}`
+      );
+    } catch {
+      setNotice('No pudimos obtener tu ubicación.');
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -53,10 +76,11 @@ export function ZyppMap({
     let active = true;
 
     async function loadRoute() {
-      const result = await fetchDirectionsRoute(
+      if (!pickupCoordinate || dropoffs.length === 0) return;
+      const result = await fetchMultiStopDirectionsRoute([
         pickupCoordinate,
-        dropoffCoordinate
-      );
+        ...dropoffs,
+      ]);
       if (!active) return;
 
       if (result.errorMessage) {
@@ -68,6 +92,7 @@ export function ZyppMap({
       onRouteCalculated?.({
         distanceKm: result.distanceKm,
         durationText: result.durationText,
+        durationMinutes: result.durationMinutes,
         usedFallback: result.usedFallback,
         errorMessage: result.errorMessage,
       });
@@ -77,12 +102,8 @@ export function ZyppMap({
     return () => {
       active = false;
     };
-  }, [
-    pickupCoordinate.latitude,
-    pickupCoordinate.longitude,
-    dropoffCoordinate.latitude,
-    dropoffCoordinate.longitude,
-  ]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pointsKey]);
 
   return (
     <View style={[styles.container, { height }]}>
@@ -124,19 +145,21 @@ export function ZyppMap({
         ) : null}
 
         {/* Punto amarillo: Recojo */}
-        <Circle cx={102} cy={152} r={11} fill={colors.yellow} stroke={colors.navy} strokeWidth={3} />
+        {pickupCoordinate ? (
+          <>
+            <Circle cx={102} cy={152} r={13} fill={colors.yellow} stroke={colors.navy} strokeWidth={3} />
+            <SvgText x={102} y={157} fontSize={13} fontWeight="bold" fill={colors.navy} textAnchor="middle">A</SvgText>
+          </>
+        ) : null}
 
-        {/* Cuadrado azul oscuro: Entrega */}
-        <Rect
-          x={285}
-          y={54}
-          width={18}
-          height={18}
-          rx={4}
-          fill={colors.navy}
-          stroke={colors.white}
-          strokeWidth={2.5}
-        />
+        {dropoffs.length > 0 ? (
+          <>
+            <Rect x={282} y={50} width={24} height={24} rx={6} fill={colors.navy} stroke={colors.white} strokeWidth={2.5} />
+            <SvgText x={294} y={67} fontSize={12} fontWeight="bold" fill={colors.white} textAnchor="middle">
+              {dropoffs.length > 1 ? `B${dropoffs.length}` : 'B'}
+            </SvgText>
+          </>
+        ) : null}
 
         {/* Punto azul: Repartidor */}
         {driverCoordinate ? (
@@ -160,6 +183,18 @@ export function ZyppMap({
           <Ionicons name="radio-outline" size={15} color={colors.navy} />
           <Text style={styles.badgeText}>{badgeText}</Text>
         </View>
+      ) : null}
+
+      {showLocateButton ? (
+        <Pressable
+          onPress={handleLocateMe}
+          style={styles.locateButton}
+          accessibilityRole="button"
+          accessibilityLabel="Localízame"
+        >
+          <Ionicons name="locate" size={18} color={colors.navy} />
+          <Text style={styles.badgeText}>Localízame</Text>
+        </Pressable>
       ) : null}
 
       <View style={styles.bottomChips}>
@@ -215,11 +250,24 @@ const styles = StyleSheet.create({
     fontSize: fontSizes.xs,
     color: colors.navy,
   },
+  locateButton: {
+    position: 'absolute',
+    right: spacing.lg,
+    bottom: 40,
+    height: 42,
+    paddingHorizontal: spacing.lg,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    borderRadius: radii.pill,
+    backgroundColor: colors.white,
+    ...shadows.card,
+  },
   bottomChips: {
     position: 'absolute',
     left: spacing.md,
     right: spacing.md,
-    bottom: 28,
+    bottom: 90,
     gap: 6,
   },
   infoChip: {

@@ -26,3 +26,13 @@ export function calculateRealRatePerKm(price: number, totalKm: number): number {
   }
   return roundCurrency(price / totalKm);
 }
+
+export function formatKm(km: number): string {
+  return `${km.toFixed(1).replace('.', ',')} km`;
+}
+
+export function formatTimeAgo(receivedAt?: number): string {
+  if (!receivedAt) return 'Ahora';
+  const mins = Math.floor((Date.now() - receivedAt) / 60000);
+  return mins < 1 ? 'Ahora' : `${mins} min`;
+}

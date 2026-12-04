@@ -2,7 +2,7 @@ import React from 'react';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { BottomTabBar } from '../components';
 import {
-  ClientHomeScreen,
+  ClientLandingScreen,
   ClientProfileScreen,
   FavoritesScreen,
   OrdersHistoryScreen,
@@ -17,7 +17,7 @@ export function ClientTabs() {
       tabBar={(props) => <BottomTabBar {...props} />}
       screenOptions={{ headerShown: false }}
     >
-      <Tab.Screen name="Inicio" component={ClientHomeScreen} />
+      <Tab.Screen name="Inicio" component={ClientLandingScreen} />
       <Tab.Screen name="Favoritos" component={FavoritesScreen} />
       <Tab.Screen name="Pedidos" component={OrdersHistoryScreen} />
       <Tab.Screen name="Perfil" component={ClientProfileScreen} />

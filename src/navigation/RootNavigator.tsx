@@ -1,7 +1,9 @@
 import React from 'react';
+import { View } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import {
+  ClientHomeScreen,
   DriverDeliveryScreen,
   DriverOrderDetailScreen,
   DriverVerificationScreen,
@@ -10,7 +12,9 @@ import {
   OrderTrackingScreen,
   RegisterScreen,
   VerificationPendingScreen,
+  ChatPedidoScreen,
 } from '../screens';
+import { NoticeBanner } from '../components';
 import { ClientTabs } from './ClientTabs';
 import { DriverTabs } from './DriverTabs';
 import { RootStackParamList } from './types';
@@ -19,6 +23,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export function RootNavigator() {
   return (
+    <View style={{ flex: 1 }}>
     <NavigationContainer>
       <Stack.Navigator
         initialRouteName="Login"
@@ -40,6 +45,7 @@ export function RootNavigator() {
 
         {/* Flujo Cliente */}
         <Stack.Screen name="ClientTabs" component={ClientTabs} />
+        <Stack.Screen name="NuevoPedido" component={ClientHomeScreen} />
         <Stack.Screen name="Ofertas" component={OffersScreen} />
         <Stack.Screen name="SeguimientoPedido" component={OrderTrackingScreen} />
 
@@ -53,7 +59,10 @@ export function RootNavigator() {
           name="EntregaRepartidor"
           component={DriverDeliveryScreen}
         />
+        <Stack.Screen name="ChatPedido" component={ChatPedidoScreen} />
       </Stack.Navigator>
     </NavigationContainer>
+    <NoticeBanner />
+    </View>
   );
 }

@@ -20,15 +20,23 @@ export type DriverTabParamList = {
   Perfil: undefined;
 };
 
+export type NewOrderMode = 'delivery' | 'multi' | 'urgent';
+
 export type RootStackParamList = {
   Login: undefined;
   Registro: undefined;
   VerificacionRepartidor: DriverDraftData | undefined;
   RevisionPendiente: undefined;
   ClientTabs: undefined;
+  NuevoPedido: { mode?: NewOrderMode } | undefined;
   Ofertas: undefined;
   SeguimientoPedido: undefined;
   DriverTabs: undefined;
   DetallePedidoRepartidor: { orderId: string };
   EntregaRepartidor: undefined;
+  ChatPedido: {
+    orderId: string;
+    counterpartName: string;
+    counterpartInitials: string;
+  };
 };

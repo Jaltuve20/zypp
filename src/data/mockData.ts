@@ -4,16 +4,27 @@ export type ServiceType = 'Moto' | 'Paquete' | 'Compras';
 
 export type OrderStatusStep =
   | 'Repartidor en camino al recojo'
-  | 'Pedido recogido'
+  | 'Repartidor en el punto de recojo'
   | 'En camino a la entrega'
   | 'Entregado';
 
 export const ORDER_STATUS_STEPS: readonly OrderStatusStep[] = [
   'Repartidor en camino al recojo',
-  'Pedido recogido',
+  'Repartidor en el punto de recojo',
   'En camino a la entrega',
   'Entregado',
 ];
+
+// Punto de entrega (con teléfono obligatorio de quien recibe)
+export interface DeliveryStop {
+  id: string;
+  address: string;
+  coordinate: LatLng;
+  phone: string;
+}
+
+// Minutos extra que se suman siempre al tiempo estimado de la ruta
+export const DELIVERY_EXTRA_MINUTES = 5;
 
 export type FavoriteStatus = 'saved' | 'pending';
 
@@ -24,6 +35,7 @@ export interface DriverProfileData {
   avatarColor: string;
   rating: number;
   vehicle: string;
+  vehicleModel: string;
   plate: string;
   etaMinutes: number;
   distanceKm: number;
@@ -65,6 +77,23 @@ export interface AvailableDriverOrder {
   clientAvatarColor: string;
   clientRating: number;
   clientOrders: number;
+  // Si el pedido tiene varias entregas, aquí van todas en orden.
+  // Si no existe, se usa dropoffAddress / dropoffCoordinate / receiverPhone.
+  stops?: DeliveryStop[];
+  // Momento en que llegó la solicitud (para mostrar "hace X min")
+  receivedAt?: number;
+}
+
+export function getOrderStops(order: AvailableDriverOrder): DeliveryStop[] {
+  if (order.stops && order.stops.length > 0) return order.stops;
+  return [
+    {
+      id: `${order.id}-stop-1`,
+      address: order.dropoffAddress,
+      coordinate: order.dropoffCoordinate,
+      phone: order.receiverPhone,
+    },
+  ];
 }
 
 export interface FavoriteRequestItem {
@@ -104,6 +133,7 @@ export const INITIAL_DRIVERS: DriverProfileData[] = [
     avatarColor: '#1D4ED8',
     rating: 4.9,
     vehicle: 'Moto lineal',
+    vehicleModel: 'Honda CB 125F',
     plate: 'ABC-482',
     etaMinutes: 3,
     distanceKm: 1.4,
@@ -120,6 +150,7 @@ export const INITIAL_DRIVERS: DriverProfileData[] = [
     avatarColor: '#0F766E',
     rating: 4.7,
     vehicle: 'Moto lineal',
+    vehicleModel: 'Yamaha FZ 150',
     plate: 'M2K-915',
     etaMinutes: 5,
     distanceKm: 2.3,
@@ -136,6 +167,7 @@ export const INITIAL_DRIVERS: DriverProfileData[] = [
     avatarColor: '#7C3AED',
     rating: 5.0,
     vehicle: 'Moto lineal',
+    vehicleModel: 'Bajaj Pulsar NS200',
     plate: 'Z9P-310',
     etaMinutes: 2,
     distanceKm: 0.9,
@@ -152,6 +184,7 @@ export const INITIAL_DRIVERS: DriverProfileData[] = [
     avatarColor: '#B45309',
     rating: 4.8,
     vehicle: 'Moto lineal',
+    vehicleModel: 'Suzuki GN 125',
     plate: 'P4T-771',
     etaMinutes: 19,
     distanceKm: 8.2, // Más de 7 km: no aparece en ofertas al cliente
@@ -235,6 +268,20 @@ export const INITIAL_DRIVER_ORDERS: AvailableDriverOrder[] = [
     clientAvatarColor: '#1D4ED8',
     clientRating: 4.7,
     clientOrders: 58,
+    stops: [
+      {
+        id: 'drv-ord-2-stop-1',
+        address: 'Av. Brasil 1850, Jesús María',
+        coordinate: { latitude: -12.0745, longitude: -77.0531 },
+        phone: '962334455',
+      },
+      {
+        id: 'drv-ord-2-stop-2',
+        address: 'Jr. Bolognesi 410, Magdalena',
+        coordinate: { latitude: -12.0914, longitude: -77.0706 },
+        phone: '962334455',
+      },
+    ],
   },
   {
     id: 'drv-ord-3',
@@ -299,5 +346,73 @@ export const INITIAL_FAVORITE_REQUESTS: FavoriteRequestItem[] = [
     driverName: 'Luis R.',
     message: 'Ana quiere guardarte en favoritos. Podrá pedirte pedidos directos',
     status: 'pending',
+  },
+];
+
+// Solicitudes de ejemplo que van "llegando" cada vez que el repartidor refresca.
+// Con backend real, esto se reemplaza por la consulta al servidor.
+export const INCOMING_REQUEST_POOL: AvailableDriverOrder[] = [
+  {
+    id: 'pool-1',
+    pickupDistrict: 'Jesús María',
+    dropoffDistrict: 'Lince',
+    pickupAddress: 'Av. Arenales 1450, Jesús María',
+    dropoffAddress: 'Av. Petit Thouars 2380, Lince',
+    pickupCoordinate: { latitude: -12.0795, longitude: -77.0498 },
+    dropoffCoordinate: { latitude: -12.0868, longitude: -77.0345 },
+    pickupDistanceKm: 2.1,
+    deliveryDistanceKm: 3.4,
+    price: 8.0,
+    tags: ['Entregas'],
+    description: 'Una bolsita con medicinas.',
+    senderPhone: '977102030',
+    receiverPhone: '955203040',
+    clientName: 'Shaili P.',
+    clientInitials: 'SP',
+    clientAvatarColor: '#BE185D',
+    clientRating: 4.8,
+    clientOrders: 345,
+  },
+  {
+    id: 'pool-2',
+    pickupDistrict: 'Magdalena',
+    dropoffDistrict: 'San Miguel',
+    pickupAddress: 'Av. Brasil 3120, Magdalena',
+    dropoffAddress: 'Av. La Mar 1890, San Miguel',
+    pickupCoordinate: { latitude: -12.0883, longitude: -77.0712 },
+    dropoffCoordinate: { latitude: -12.0775, longitude: -77.0884 },
+    pickupDistanceKm: 3.0,
+    deliveryDistanceKm: 2.8,
+    price: 7.5,
+    tags: ['Paquete'],
+    description: 'Un paquetito pequeño.',
+    senderPhone: '966301122',
+    receiverPhone: '944556677',
+    clientName: 'Cynthia R.',
+    clientInitials: 'CR',
+    clientAvatarColor: '#EA580C',
+    clientRating: 4.2,
+    clientOrders: 17,
+  },
+  {
+    id: 'pool-3',
+    pickupDistrict: 'Breña',
+    dropoffDistrict: 'Cercado',
+    pickupAddress: 'Av. Brasil 800, Breña',
+    dropoffAddress: 'Jr. Cusco 330, Cercado de Lima',
+    pickupCoordinate: { latitude: -12.0672, longitude: -77.0498 },
+    dropoffCoordinate: { latitude: -12.0508, longitude: -77.0364 },
+    pickupDistanceKm: 1.6,
+    deliveryDistanceKm: 4.2,
+    price: 10.0,
+    tags: ['Comida', 'Mochila térmica'],
+    description: 'Dos almuerzos en bolsa térmica.',
+    senderPhone: '988112299',
+    receiverPhone: '933221100',
+    clientName: 'Marcos T.',
+    clientInitials: 'MT',
+    clientAvatarColor: '#0F766E',
+    clientRating: 4.9,
+    clientOrders: 92,
   },
 ];

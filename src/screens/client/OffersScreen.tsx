@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,11 +7,13 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   AvatarBadge,
   Card,
+  DriverMetaInfo,
   PriceAdjustModal,
   ZyppMap,
 } from '../../components';
 import { useZypp } from '../../context/ZyppContext';
 import { DEFAULT_ROUTE, DriverProfileData } from '../../data/mockData';
+import { OFFER_COUNTDOWN_SECONDS } from '../../config/appConfig';
 import { RootStackParamList } from '../../navigation/types';
 import {
   colors,
@@ -28,23 +30,36 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Ofertas'>;
 
 export function OffersScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const {
     activeClientOrder,
     nearbyOfferDrivers,
     acceptDriverOffer,
     updateClientOfferInOffers,
+    driverProposal,
+    clientAcceptDriverProposal,
   } = useZypp();
+
+  // Oferta real de un repartidor para este pedido (llega cuando él ofrece su tarifa)
+  const liveProposal =
+    driverProposal?.status === 'waiting' &&
+    driverProposal.order.id === activeClientOrder?.id
+      ? driverProposal
+      : null;
 
   const distanceKm = activeClientOrder?.distanceKm ?? DEFAULT_ROUTE.distanceKm;
   const minPrice = calculateMinimumPrice(distanceKm);
   const currentOffer = activeClientOrder?.offerPrice ?? DEFAULT_ROUTE.initialOffer;
 
-  const [secondsLeft, setSecondsLeft] = useState(45);
+  const [secondsLeft, setSecondsLeft] = useState(OFFER_COUNTDOWN_SECONDS);
   const [counterDriver, setCounterDriver] = useState<DriverProfileData | null>(null);
+  const [raiseOpen, setRaiseOpen] = useState(false);
+  const timeIsUp = secondsLeft === 0;
 
+  // El contador baja hasta 0 y se detiene (ya no vuelve a empezar solo)
   useEffect(() => {
     const timer = setInterval(() => {
-      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 45));
+      setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => clearInterval(timer);
   }, []);
@@ -61,12 +76,14 @@ export function OffersScreen({ navigation }: Props) {
       <StatusBar style="dark" />
       <View style={styles.appFrame}>
         <ZyppMap
-          height={185}
+          height={Math.round(Math.min(Math.max(windowHeight * 0.34, 240), 400))}
           pickupCoordinate={
             activeClientOrder?.pickupCoordinate ?? DEFAULT_ROUTE.pickupCoordinate
           }
-          dropoffCoordinate={
-            activeClientOrder?.dropoffCoordinate ?? DEFAULT_ROUTE.dropoffCoordinate
+          dropoffCoordinates={
+            activeClientOrder?.stops.map((st) => st.coordinate) ?? [
+              DEFAULT_ROUTE.dropoffCoordinate,
+            ]
           }
           nearbyDrivers={nearbyOfferDrivers.map((d) => ({
             id: d.id,
@@ -95,11 +112,60 @@ export function OffersScreen({ navigation }: Props) {
               </Text>
             </View>
 
-            <View style={styles.timerPill}>
+            <View style={[styles.timerPill, timeIsUp && styles.timerPillUp]}>
               <Ionicons name="time-outline" size={16} color={colors.navy} />
               <Text style={styles.timerText}>{formattedCountdown}</Text>
             </View>
           </View>
+
+          {timeIsUp ? (
+            <View style={styles.raiseBox}>
+              <Ionicons name="trending-up" size={22} color={colors.navy} />
+              <View style={styles.raiseTextCol}>
+                <Text style={styles.raiseText}>
+                  Intenta aumentar tu tarifa para que los conductores la tomen más
+                  rápido
+                </Text>
+                <Pressable
+                  onPress={() => setRaiseOpen(true)}
+                  style={styles.raiseBtn}
+                  accessibilityRole="button"
+                >
+                  <Text style={styles.raiseBtnText}>Aumentar tarifa</Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
+
+          {liveProposal ? (
+            <Card style={styles.liveCard}>
+              <Text style={styles.liveBadge}>Nueva oferta de repartidor</Text>
+              <View style={styles.driverRow}>
+                <AvatarBadge
+                  initials={liveProposal.driver.initials}
+                  backgroundColor={liveProposal.driver.avatarColor}
+                  size={46}
+                />
+                <View style={styles.driverInfo}>
+                  <Text style={styles.driverName}>{liveProposal.driver.name}</Text>
+                  <DriverMetaInfo driver={liveProposal.driver} />
+                </View>
+                <Text style={styles.offerPrice}>{formatSoles(liveProposal.price)}</Text>
+              </View>
+              <Pressable
+                onPress={() => {
+                  clientAcceptDriverProposal();
+                  navigation.navigate('SeguimientoPedido');
+                }}
+                style={styles.acceptBtn}
+                accessibilityRole="button"
+              >
+                <Text style={styles.acceptBtnText}>
+                  Aceptar por {formatSoles(liveProposal.price)}
+                </Text>
+              </Pressable>
+            </Card>
+          ) : null}
 
           <View style={styles.list}>
             {nearbyOfferDrivers.map((driver, index) => {
@@ -124,13 +190,7 @@ export function OffersScreen({ navigation }: Props) {
                         />
                       </View>
 
-                      <View style={styles.metaRow}>
-                        <Ionicons name="star" size={14} color={colors.yellow} />
-                        <Text style={styles.metaText}>
-                          {driver.rating.toFixed(1)} · {driver.vehicle} ·{' '}
-                          {driver.etaMinutes} min
-                        </Text>
-                      </View>
+                      <DriverMetaInfo driver={driver} />
                     </View>
 
                     <Text style={styles.offerPrice}>
@@ -165,6 +225,21 @@ export function OffersScreen({ navigation }: Props) {
         </ScrollView>
 
         <PriceAdjustModal
+          visible={raiseOpen}
+          title="Aumentar tarifa"
+          subtitle="Una tarifa más alta hace que los conductores tomen tu pedido más rápido."
+          initialPrice={roundCurrency(currentOffer + 1)}
+          minPrice={minPrice}
+          confirmLabel="Aumentar y buscar de nuevo"
+          onClose={() => setRaiseOpen(false)}
+          onConfirm={(newPrice) => {
+            updateClientOfferInOffers(newPrice);
+            setSecondsLeft(OFFER_COUNTDOWN_SECONDS);
+            setRaiseOpen(false);
+          }}
+        />
+
+        <PriceAdjustModal
           visible={counterDriver !== null}
           title="Contraofertar"
           subtitle={`Ajusta tu oferta para ${counterDriver?.name ?? 'el repartidor'}.`}
@@ -174,7 +249,7 @@ export function OffersScreen({ navigation }: Props) {
           onClose={() => setCounterDriver(null)}
           onConfirm={(newPrice) => {
             updateClientOfferInOffers(newPrice);
-            setSecondsLeft(45);
+            setSecondsLeft(OFFER_COUNTDOWN_SECONDS);
             setCounterDriver(null);
           }}
         />
@@ -232,6 +307,53 @@ const styles = StyleSheet.create({
   timerText: {
     fontFamily: fontFamilies.extraBold,
     fontSize: fontSizes.md,
+    color: colors.navy,
+  },
+  timerPillUp: {
+    backgroundColor: colors.errorBackground,
+  },
+  raiseBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    backgroundColor: colors.warningBackground,
+    borderRadius: radii.input,
+    padding: spacing.lg,
+    marginBottom: spacing.xl,
+  },
+  raiseTextCol: {
+    flex: 1,
+    gap: spacing.md,
+  },
+  raiseText: {
+    fontFamily: fontFamilies.bold,
+    fontSize: fontSizes.md,
+    lineHeight: lineHeights.md,
+    color: colors.navy,
+  },
+  raiseBtn: {
+    alignSelf: 'flex-start',
+    height: 38,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.button,
+    backgroundColor: colors.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  raiseBtnText: {
+    fontFamily: fontFamilies.bold,
+    fontSize: fontSizes.sm,
+    color: colors.navy,
+  },
+  liveCard: {
+    gap: spacing.md,
+    borderWidth: 2,
+    borderColor: colors.yellow,
+    marginBottom: spacing.lg,
+  },
+  liveBadge: {
+    fontFamily: fontFamilies.extraBold,
+    fontSize: fontSizes.sm,
     color: colors.navy,
   },
   list: {

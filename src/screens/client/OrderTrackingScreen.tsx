@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +8,8 @@ import {
   AvatarBadge,
   Card,
   ComingSoonModal,
+  DeliveryCountdown,
+  DriverMetaInfo,
   PrimaryButton,
   ZyppMap,
 } from '../../components';
@@ -17,6 +19,7 @@ import {
   INITIAL_DRIVERS,
   ORDER_STATUS_STEPS,
 } from '../../data/mockData';
+import { DEMO_MODE } from '../../config/appConfig';
 import { RootStackParamList } from '../../navigation/types';
 import {
   colors,
@@ -33,6 +36,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SeguimientoPedido'>;
 
 export function OrderTrackingScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
   const {
     activeClientOrder,
     drivers,
@@ -57,12 +61,14 @@ export function OrderTrackingScreen({ navigation }: Props) {
       <StatusBar style="dark" />
       <View style={styles.appFrame}>
         <ZyppMap
-          height={210}
+          height={Math.round(Math.min(Math.max(windowHeight * 0.4, 260), 460))}
           pickupCoordinate={
             activeClientOrder?.pickupCoordinate ?? DEFAULT_ROUTE.pickupCoordinate
           }
-          dropoffCoordinate={
-            activeClientOrder?.dropoffCoordinate ?? DEFAULT_ROUTE.dropoffCoordinate
+          dropoffCoordinates={
+            activeClientOrder?.stops.map((st) => st.coordinate) ?? [
+              DEFAULT_ROUTE.dropoffCoordinate,
+            ]
           }
           driverCoordinate={liveDriver.coordinate}
           onBackPress={() => navigation.navigate('ClientTabs')}
@@ -102,10 +108,7 @@ export function OrderTrackingScreen({ navigation }: Props) {
                     color={colors.success}
                   />
                 </View>
-                <Text style={styles.driverMeta}>
-                  ★ {liveDriver.rating.toFixed(1)} · {liveDriver.vehicle} · Placa{' '}
-                  {liveDriver.plate}
-                </Text>
+                <DriverMetaInfo driver={liveDriver} />
               </View>
             </View>
 
@@ -122,9 +125,15 @@ export function OrderTrackingScreen({ navigation }: Props) {
               </Pressable>
 
               <Pressable
-                onPress={() =>
-                  setComingSoonText('El chat en tiempo real estará disponible próximamente.')
-                }
+                onPress={() => {
+                  if (activeClientOrder?.id) {
+                    navigation.navigate('ChatPedido', {
+                      orderId: activeClientOrder.id,
+                      counterpartName: liveDriver.name,
+                      counterpartInitials: liveDriver.initials,
+                    });
+                  }
+                }}
                 style={styles.contactButton}
                 accessibilityRole="button"
               >
@@ -133,6 +142,17 @@ export function OrderTrackingScreen({ navigation }: Props) {
               </Pressable>
             </View>
           </Card>
+
+          {/* Cronómetro: arranca cuando el repartidor pulsa "Iniciar entrega" */}
+          {statusIndex === 2 &&
+          activeClientOrder?.deliveryEndsAt &&
+          activeClientOrder.deliveryTotalMinutes ? (
+            <DeliveryCountdown
+              endsAt={activeClientOrder.deliveryEndsAt}
+              totalMinutes={activeClientOrder.deliveryTotalMinutes}
+              title="Tu pedido llega en"
+            />
+          ) : null}
 
           {/* Estados del pedido */}
           <Card style={styles.stepsCard}>
@@ -168,8 +188,14 @@ export function OrderTrackingScreen({ navigation }: Props) {
             })}
 
             {!isDelivered ? (
+              <Text style={styles.waitingText}>
+                El repartidor actualiza el estado de tu envío.
+              </Text>
+            ) : null}
+
+            {!isDelivered && DEMO_MODE ? (
               <PrimaryButton
-                title="Avanzar estado"
+                title="Avanzar estado (solo demo)"
                 onPress={advanceClientOrderStatus}
                 style={styles.advanceBtn}
               />
@@ -388,6 +414,12 @@ const styles = StyleSheet.create({
   },
   advanceBtn: {
     marginTop: spacing.sm,
+  },
+  waitingText: {
+    fontFamily: fontFamilies.medium,
+    fontSize: fontSizes.xs,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
   },
   ratingCard: {
     alignItems: 'center',

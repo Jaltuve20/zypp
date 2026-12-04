@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Switch,
@@ -25,7 +26,7 @@ import {
   sizes,
   spacing,
 } from '../../theme';
-import { calculateRealRatePerKm, formatSoles } from '../../utils/pricing';
+import { formatKm, formatSoles, formatTimeAgo } from '../../utils/pricing';
 
 type Props = CompositeScreenProps<
   BottomTabScreenProps<DriverTabParamList, 'Pedidos'>,
@@ -42,7 +43,26 @@ export function DriverOrdersScreen({ navigation }: Props) {
     respondFavoriteRequest,
     balanceOfflineWarning,
     clearBalanceOfflineWarning,
+    refreshDriverOrders,
   } = useZypp();
+
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshMsg, setRefreshMsg] = useState<string | null>(null);
+
+  const handleRefresh = () => {
+    setRefreshing(true);
+    setTimeout(() => {
+      const added = refreshDriverOrders();
+      setRefreshMsg(
+        !driverOnline
+          ? 'Estás fuera de línea. Actívate para recibir solicitudes.'
+          : added > 0
+            ? `Llegó${added > 1 ? 'ron' : ''} ${added} solicitud${added > 1 ? 'es' : ''} nueva${added > 1 ? 's' : ''}.`
+            : 'No hay solicitudes nuevas por ahora.'
+      );
+      setRefreshing(false);
+    }, 700);
+  };
 
   const [inlineNotice, setInlineNotice] = useState<string | null>(null);
   const pendingFavRequests = favoriteRequests.filter(
@@ -94,6 +114,14 @@ export function DriverOrdersScreen({ navigation }: Props) {
 
         <ScrollView
           style={styles.scroll}
+          refreshControl={
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={handleRefresh}
+              tintColor={colors.navy}
+              colors={[colors.navy]}
+            />
+          }
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
@@ -150,6 +178,19 @@ export function DriverOrdersScreen({ navigation }: Props) {
             <Text style={styles.subtitle}>
               Radio máximo 7 km · {availableDriverOrders.length} disponibles
             </Text>
+            <View style={styles.refreshRow}>
+              <Pressable
+                onPress={handleRefresh}
+                style={styles.refreshBtn}
+                accessibilityRole="button"
+                accessibilityLabel="Actualizar solicitudes"
+              >
+                <Ionicons name="refresh" size={16} color={colors.navy} />
+                <Text style={styles.refreshText}>Actualizar</Text>
+              </Pressable>
+              <Text style={styles.refreshHint}>o desliza hacia abajo</Text>
+            </View>
+            {refreshMsg ? <Text style={styles.refreshMsg}>{refreshMsg}</Text> : null}
           </View>
 
           {!driverOnline ? (
@@ -167,71 +208,77 @@ export function DriverOrdersScreen({ navigation }: Props) {
             </Card>
           ) : (
             <View style={styles.list}>
-              {availableDriverOrders.map((order) => {
-                const totalKm =
-                  order.pickupDistanceKm + order.deliveryDistanceKm;
-                const ratePerKm = calculateRealRatePerKm(order.price, totalKm);
-
-                return (
-                  <Pressable
-                    key={order.id}
-                    onPress={() =>
-                      navigation.navigate('DetallePedidoRepartidor', {
-                        orderId: order.id,
-                      })
-                    }
-                    accessibilityRole="button"
-                  >
-                    <Card style={styles.orderCard}>
-                      <View style={styles.orderTopRow}>
-                        <Text style={styles.routeTitle}>
-                          {order.pickupDistrict} → {order.dropoffDistrict}
+              {availableDriverOrders.map((order) => (
+                <Pressable
+                  key={order.id}
+                  onPress={() =>
+                    navigation.navigate('DetallePedidoRepartidor', {
+                      orderId: order.id,
+                    })
+                  }
+                  accessibilityRole="button"
+                >
+                  <Card style={styles.orderCard}>
+                    <View style={styles.cardRow}>
+                      <View style={styles.clientCol}>
+                        <AvatarBadge
+                          initials={order.clientInitials}
+                          backgroundColor={order.clientAvatarColor}
+                          size={48}
+                        />
+                        <Text style={styles.clientName} numberOfLines={1}>
+                          {order.clientName}
                         </Text>
-                        <Text style={styles.orderPrice}>
-                          {formatSoles(order.price)}
+                        <Text style={styles.clientMeta}>
+                          ★ {order.clientRating.toFixed(1)}
                         </Text>
+                        <Text style={styles.clientMeta}>({order.clientOrders})</Text>
+                        <Text style={styles.clientMeta}>{formatTimeAgo(order.receivedAt)}</Text>
                       </View>
 
-                      <View style={styles.tagsRow}>
-                        {order.tags.map((tag) => (
-                          <TagChip key={tag} label={tag} />
-                        ))}
-                      </View>
+                      <View style={styles.infoCol}>
+                        <Text style={styles.orderPrice}>{formatSoles(order.price)}</Text>
 
-                      <Text style={styles.distanceLine}>
-                        {order.pickupDistanceKm.toFixed(1)} km hasta recojo +{' '}
-                        {order.deliveryDistanceKm.toFixed(1)} km entrega ={' '}
-                        {totalKm.toFixed(1)} km
-                      </Text>
-
-                      <View style={styles.orderBottomRow}>
-                        <View style={styles.clientRow}>
-                          <AvatarBadge
-                            initials={order.clientInitials}
-                            backgroundColor={order.clientAvatarColor}
-                            size={34}
-                          />
-                          <View>
-                            <Text style={styles.clientName}>
-                              {order.clientName}
-                            </Text>
-                            <Text style={styles.clientMeta}>
-                              ★ {order.clientRating.toFixed(1)} ·{' '}
-                              {order.clientOrders} pedidos
-                            </Text>
+                        <View style={styles.kmRow}>
+                          <View style={styles.aBadge}>
+                            <Text style={styles.aBadgeText}>A</Text>
                           </View>
-                        </View>
-
-                        <View style={styles.rateBadge}>
-                          <Text style={styles.rateText}>
-                            {formatSoles(ratePerKm)}/km
+                          <Text style={styles.kmText}>
+                            ~{formatKm(order.pickupDistanceKm)}
+                          </Text>
+                          <Ionicons name="trail-sign-outline" size={16} color={colors.textSecondary} />
+                          <Text style={styles.kmText}>
+                            ~{formatKm(order.deliveryDistanceKm)}
                           </Text>
                         </View>
+
+                        <Text style={styles.pickupAddr} numberOfLines={3}>
+                          {order.pickupAddress}
+                        </Text>
+                        <Text style={styles.dropAddr} numberOfLines={2}>
+                          {(order.stops?.length ?? 1) > 1
+                            ? `${order.stops?.length} entregas · `
+                            : ''}
+                          {order.dropoffAddress}
+                        </Text>
+
+                        <View style={styles.tagsRow}>
+                          {order.tags.map((tag) => (
+                            <TagChip
+                              key={tag}
+                              label={tag}
+                              tone={tag === 'Urgente' ? 'urgent' : 'warning'}
+                            />
+                          ))}
+                        </View>
+                        <Text style={styles.descText} numberOfLines={2}>
+                          {order.description}
+                        </Text>
                       </View>
-                    </Card>
-                  </Pressable>
-                );
-              })}
+                    </View>
+                  </Card>
+                </Pressable>
+              ))}
             </View>
           )}
         </ScrollView>
@@ -389,6 +436,68 @@ const styles = StyleSheet.create({
     lineHeight: lineHeights.sm,
     color: colors.textSecondary,
     textAlign: 'center',
+  },
+  refreshRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    marginTop: spacing.sm,
+  },
+  refreshBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: colors.yellow,
+    paddingHorizontal: spacing.lg,
+    height: 36,
+    borderRadius: radii.pill,
+  },
+  refreshText: {
+    fontFamily: fontFamilies.bold,
+    fontSize: fontSizes.sm,
+    color: colors.navy,
+  },
+  refreshHint: {
+    fontFamily: fontFamilies.medium,
+    fontSize: fontSizes.xs,
+    color: colors.textSecondary,
+  },
+  refreshMsg: {
+    fontFamily: fontFamilies.semiBold,
+    fontSize: fontSizes.xs,
+    color: colors.success,
+    marginTop: spacing.sm,
+  },
+  cardRow: { flexDirection: 'row', gap: spacing.md },
+  clientCol: { width: 64, alignItems: 'center', gap: 2 },
+  infoCol: { flex: 1, gap: 4 },
+  kmRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  aBadge: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: colors.yellow,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  aBadgeText: { fontFamily: fontFamilies.extraBold, fontSize: 11, color: colors.navy },
+  kmText: { fontFamily: fontFamilies.bold, fontSize: fontSizes.sm, color: colors.textPrimary },
+  pickupAddr: {
+    fontFamily: fontFamilies.extraBold,
+    fontSize: fontSizes.base,
+    lineHeight: lineHeights.base,
+    color: colors.textPrimary,
+    marginTop: 2,
+  },
+  dropAddr: {
+    fontFamily: fontFamilies.semiBold,
+    fontSize: fontSizes.sm,
+    color: colors.textSecondary,
+  },
+  descText: {
+    fontFamily: fontFamilies.medium,
+    fontSize: fontSizes.sm,
+    color: colors.textPrimary,
   },
   list: {
     gap: spacing.md,
